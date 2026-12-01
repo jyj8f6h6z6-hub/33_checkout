@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f5d50" />
+  <title>33.58.93.94會場使用後離場檢查</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icons/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>33.58.93.94會場<br />使用後離場檢查</h1>
+  </header>
+
+  <main id="form">
+    <section class="card">
+      <h2>基本資料</h2>
+
+      <div class="field">
+        <span class="label">使用單位</span>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="unit" value="default" checked /><span>文二學生專項</span></label>
+          <label><input type="radio" name="unit" value="other" /><span>其他</span></label>
+        </div>
+        <input type="text" id="unitOther" class="other-input" placeholder="請輸入使用單位" hidden />
+      </div>
+
+      <div class="field">
+        <span class="label">使用事由</span>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="purpose" value="default" checked /><span>禱告聚會</span></label>
+          <label><input type="radio" name="purpose" value="other" /><span>其他</span></label>
+        </div>
+        <input type="text" id="purposeOther" class="other-input" placeholder="請輸入使用事由" hidden />
+      </div>
+
+      <div class="field">
+        <span class="label">使用時間</span>
+        <input type="date" id="date" />
+        <div class="time-row">
+          <input type="time" id="timeStart" value="20:00" />
+          <span>至</span>
+          <input type="time" id="timeEnd" value="21:30" />
+        </div>
+      </div>
+
+      <div class="field">
+        <label class="label" for="leader">會後負責人</label>
+        <input type="text" id="leader" placeholder="請輸入姓名（手機會記住）" autocomplete="name" />
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>使用空間</h2>
+      <div class="seg seg3" role="radiogroup">
+        <label><input type="radio" name="space" value="big" /><span>大會場</span></label>
+        <label><input type="radio" name="space" value="small" /><span>小會場</span></label>
+        <label><input type="radio" name="space" value="both" /><span>兩個都用</span></label>
+      </div>
+      <p class="note">※使用的會場請檢查；未使用的會場若無人也請一併檢查，若有其他單位使用，請註明對方單位及負責人。</p>
+
+      <div id="unusedBlock" hidden>
+        <span class="label" id="unusedLabel">未使用的會場</span>
+        <div class="seg" role="radiogroup">
+          <label><input type="radio" name="unused" value="empty" checked /><span>無人，一併檢查</span></label>
+          <label><input type="radio" name="unused" value="others" /><span>其他單位使用</span></label>
+        </div>
+        <div id="othersBlock" class="sub" hidden>
+          <input type="text" id="othersUnit" placeholder="對方單位" />
+          <input type="text" id="othersLeader" placeholder="對方負責人" />
+        </div>
+
+        <div id="lastBlock" class="sub" hidden>
+          <span class="label">我們是最後離開者嗎？</span>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="last" value="yes" /><span>是</span></label>
+            <label><input type="radio" name="last" value="no" /><span>否，對方還在</span></label>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="checklist"></section>
+
+    <section class="card" id="previewCard" hidden>
+      <h2>傳送內容</h2>
+      <pre id="preview"></pre>
+    </section>
+  </main>
+
+  <div class="actionbar">
+    <div id="progress" class="progress">請先選擇使用空間</div>
+    <div class="actions">
+      <button type="button" id="resetBtn" class="ghost">重新填寫</button>
+      <button type="button" id="copyBtn" class="ghost locked">複製文字</button>
+      <button type="button" id="lineBtn" class="primary locked">傳送到 LINE</button>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <footer class="foot">v1.0.0・J.C</footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
