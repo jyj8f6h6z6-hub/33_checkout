@@ -61,7 +61,7 @@ let showErrors = false; // 第一次按「複製文字」或「傳送到 LINE」
 let others = [newOther()];
 
 function newOther() {
-  return { unit: '', leader: '', places: [] };
+  return { unit: '', places: [] };
 }
 
 function radio(name) {
@@ -82,7 +82,7 @@ function todayStr() {
 
 /* 有填單位或場地的「還在使用的單位」 */
 function filledOthers() {
-  return others.filter((o) => o.unit.trim() || o.leader.trim() || o.places.length);
+  return others.filter((o) => o.unit.trim() || o.places.length);
 }
 
 function ourUnit() {
@@ -137,12 +137,6 @@ function renderOthers() {
     unit.value = o.unit;
     unit.dataset.field = 'unit';
 
-    const leader = document.createElement('input');
-    leader.type = 'text';
-    leader.placeholder = '請填寫負責人';
-    leader.value = o.leader;
-    leader.dataset.field = 'leader';
-
     const pl = document.createElement('span');
     pl.className = 'places-label';
     pl.textContent = '使用場地（可複選）';
@@ -161,7 +155,7 @@ function renderOthers() {
       seg.appendChild(lab);
     });
 
-    entry.append(unit, leader, pl, seg);
+    entry.append(unit, pl, seg);
 
     if (others.length > 1) {
       const rm = document.createElement('button');
@@ -239,9 +233,8 @@ function renderChecklist() {
 
 function otherSentence(o) {
   const unit = o.unit.trim() || '○○';
-  const leader = o.leader.trim() || '○○○';
   const places = o.places.length ? o.places.join('、') : '○○';
-  return { unit, leader, places };
+  return `${unit}在使用${places}`;
 }
 
 /* 結尾段落：一個單位一句話；兩個以上分行列出 */
@@ -249,11 +242,8 @@ function handoverLines() {
   const list = filledOthers();
   const items = (list.length ? list : [newOther()]).map(otherSentence);
   const head = `${ourUnit()}會後已檢查完成，`;
-  if (items.length === 1) {
-    const o = items[0];
-    return [`${head}尚有${o.unit}在使用${o.places}，由${o.leader}會後檢查。`];
-  }
-  return [`${head}尚有以下單位在使用：`, ...items.map((o) => `${o.unit}在使用${o.places}，由${o.leader}會後檢查。`)];
+  if (items.length === 1) return [`${head}尚有${items[0]}。`];
+  return [`${head}尚有以下單位在使用：`, ...items.map((t) => `${t}。`)];
 }
 
 function renderHandover() {
@@ -289,13 +279,11 @@ function findAllMissing() {
     const entries = document.querySelectorAll('.other-entry');
     if (!filledOthers().length) {
       add(entries[0].querySelector('[data-field="unit"]'), '尚未填寫');
-      add(entries[0].querySelector('[data-field="leader"]'), '尚未填寫');
       add(entries[0].querySelector('.seg'), '尚未選擇');
     } else {
       others.forEach((o, i) => {
-        if (!o.unit.trim() && !o.leader.trim() && !o.places.length) return; // 空白的那筆略過
+        if (!o.unit.trim() && !o.places.length) return; // 空白的那筆略過
         if (!o.unit.trim()) add(entries[i].querySelector('[data-field="unit"]'), '尚未填寫');
-        if (!o.leader.trim()) add(entries[i].querySelector('[data-field="leader"]'), '尚未填寫');
         if (!o.places.length) add(entries[i].querySelector('.seg'), '尚未選擇');
       });
     }
@@ -425,7 +413,6 @@ function loadState() {
   if (Array.isArray(s.others) && s.others.length) {
     others = s.others.map((o) => ({
       unit: String(o.unit || ''),
-      leader: String(o.leader || ''),
       places: Array.isArray(o.places) ? o.places.filter((p) => PLACES.includes(p)) : [],
     }));
   }
