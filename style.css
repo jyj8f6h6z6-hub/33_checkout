@@ -371,3 +371,12 @@ button.add { width: 100%; min-height: 46px; }
 .text .err-msg { display: block; margin-top: 2px; }
 
 .section-title .count.bad { color: var(--warn); }
+
+.top .subtitle {
+  margin: 8px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.88);
+}
+
+.top .subtitle span { display: inline-block; }
