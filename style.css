@@ -380,3 +380,5 @@ button.add { width: 100%; min-height: 46px; }
 }
 
 .top .subtitle span { display: inline-block; }
+
+.note.warn { color: var(--warn); font-weight: 600; }

@@ -100,6 +100,7 @@ function plan() {
   const sections = [];
   const all = (key) => SECTIONS[key].items.map((_, i) => i);
   let handover = null;
+  let onlyRooms = false;
 
   if (last === 'yes') {
     ['big', 'small', 'rooms', 'toilet', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
@@ -111,14 +112,15 @@ function plan() {
     // 還在的人只用小房間：電器室機櫃仍由我們關（小房間不用麥克風），冷卻水塔交給對方
     const list = filledOthers();
     const places = list.flatMap((o) => o.places);
-    const onlyRooms = places.length > 0 && places.every((p) => ROOMS.has(p));
+    onlyRooms = places.length > 0 && places.every((p) => ROOMS.has(p));
     if (onlyRooms) {
-      sections.push({ key: 'power', items: [0] });
+      // 小房間沒開箱型機時，冷卻水塔也由我們關
+      sections.push({ key: 'power', items: radio('roomAc') === 'no' ? [0, 1] : [0] });
     }
     handover = true;
   }
 
-  return { space, last, sections, handover };
+  return { space, last, sections, handover, onlyRooms };
 }
 
 /* ---------- 還在使用的單位（可多筆） ---------- */
@@ -175,6 +177,9 @@ function renderChecklist() {
   $('othersBlock').hidden = radio('last') !== 'no';
 
   const p = plan();
+  const showAc = !!(p && p.onlyRooms);
+  $('acBlock').hidden = !showAc;
+  $('acHint').hidden = !(showAc && radio('roomAc') === 'yes');
   const box = $('checklist');
   box.innerHTML = '';
   if (!p) {
@@ -242,8 +247,10 @@ function handoverLines() {
   const list = filledOthers();
   const items = (list.length ? list : [newOther()]).map(otherSentence);
   const head = `${ourUnit()}會後已檢查完成，`;
-  if (items.length === 1) return [`${head}尚有${items[0]}。`];
-  return [`${head}尚有以下單位在使用：`, ...items.map((t) => `${t}。`)];
+  const p = plan();
+  const ac = p && p.onlyRooms && radio('roomAc') === 'yes';
+  if (items.length === 1) return [`${head}尚有${items[0]}${ac ? '（使用箱型機）' : ''}。`];
+  return [`${head}尚有以下單位在使用${ac ? '（小房間使用箱型機）' : ''}：`, ...items.map((t) => `${t}。`)];
 }
 
 function renderHandover() {
@@ -289,6 +296,7 @@ function findAllMissing() {
     }
   }
   const p = plan();
+  if (p && p.onlyRooms && !radio('roomAc')) add($('acBlock').querySelector('.seg'), '尚未選擇');
   if (p) {
     for (const id of requiredChecks(p)) {
       if (checked.has(id)) continue;
@@ -385,7 +393,7 @@ function saveState() {
       unit: radio('unit'), unitOther: $('unitOther').value,
       purpose: radio('purpose'), purposeOther: $('purposeOther').value,
       date: $('date').value, timeStart: $('timeStart').value, timeEnd: $('timeEnd').value,
-      space: radio('space'), last: radio('last'),
+      space: radio('space'), last: radio('last'), roomAc: radio('roomAc'),
       others,
       checked: [...checked],
     };
@@ -410,6 +418,7 @@ function loadState() {
   if (s.timeEnd) $('timeEnd').value = s.timeEnd;
   if (s.space) setRadio('space', s.space);
   if (s.last) setRadio('last', s.last);
+  if (s.roomAc) setRadio('roomAc', s.roomAc);
   if (Array.isArray(s.others) && s.others.length) {
     others = s.others.map((o) => ({
       unit: String(o.unit || ''),
@@ -429,7 +438,7 @@ function resetForm() {
   $('date').value = todayStr();
   $('timeStart').value = '20:00';
   $('timeEnd').value = '21:30';
-  document.querySelectorAll('input[name="space"], input[name="last"]').forEach((el) => { el.checked = false; });
+  document.querySelectorAll('input[name="space"], input[name="last"], input[name="roomAc"]').forEach((el) => { el.checked = false; });
   syncOtherInputs();
   renderOthers();
   renderChecklist();
@@ -507,7 +516,7 @@ document.addEventListener('change', (e) => {
     update();
     return;
   }
-  if (t.name === 'space' || t.name === 'last') {
+  if (t.name === 'space' || t.name === 'last' || t.name === 'roomAc') {
     renderChecklist();
     return;
   }

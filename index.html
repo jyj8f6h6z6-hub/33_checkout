@@ -75,6 +75,15 @@
         <span class="label">還在使用的單位</span>
         <div id="othersList"></div>
         <button type="button" id="addOther" class="ghost add">＋再加一個單位</button>
+
+        <div id="acBlock" class="sub" hidden>
+          <span class="label">小房間有使用箱型機嗎？</span>
+          <div class="seg" role="radiogroup">
+            <label><input type="radio" name="roomAc" value="yes" /><span>有，冷卻水塔不能關</span></label>
+            <label><input type="radio" name="roomAc" value="no" /><span>沒有，冷卻水塔可以關</span></label>
+          </div>
+          <p id="acHint" class="note warn" hidden>※請當面提醒對方：離開時關閉電盤空調冷卻水塔開關、風扇開關</p>
+        </div>
       </div>
 
       <p class="note">※最後離開請檢查所有設備；非最後離開，請檢查我們使用的場地，並註明還在使用的單位。</p>
@@ -99,7 +108,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot">v1.0.5</footer>
+  <footer class="foot">v1.0.6</footer>
 
   <script src="app.js"></script>
 </body>
