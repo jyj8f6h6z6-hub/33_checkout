@@ -359,3 +359,15 @@ button.add { width: 100%; min-height: 46px; }
 .handover-list { margin: 0; padding-left: 0; list-style: none; }
 
 .handover-list li + li { margin-top: 6px; }
+
+/* 尚未完成的紅字 */
+.err-msg {
+  color: var(--warn);
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.text .err-msg { display: block; margin-top: 2px; }
+
+.section-title .count.bad { color: var(--warn); }

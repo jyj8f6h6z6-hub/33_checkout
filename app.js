@@ -39,7 +39,7 @@ const SECTIONS = {
   },
   toilet: {
     title: '廁所',
-    items: ['男、女廁洗手台水龍頭關緊'],
+    items: ['男、女廁洗手台水龍頭關緊', '男、女廁電燈關閉'],
   },
   power: {
     title: '電器室及電盤',
@@ -57,6 +57,7 @@ const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
 const $ = (id) => document.getElementById(id);
 const checked = new Set();
+let showErrors = false; // 第一次按「複製文字」或「傳送到 LINE」後才顯示紅字
 let others = [newOther()];
 
 function newOther() {
@@ -263,34 +264,52 @@ function requiredChecks(p) {
   return ids;
 }
 
-/* 回傳第一個還沒完成的地方：{ el, msg } */
-function findMissing() {
-  if (radio('unit') === 'other' && !$('unitOther').value.trim()) return { el: $('unitOther'), msg: '請輸入使用單位' };
-  if (radio('purpose') === 'other' && !$('purposeOther').value.trim()) return { el: $('purposeOther'), msg: '請輸入使用事由' };
-  if (!$('date').value) return { el: $('date'), msg: '請選擇日期' };
-  if (!$('timeStart').value || !$('timeEnd').value) return { el: $('timeStart'), msg: '請選擇使用時間' };
-  if (!$('leader').value.trim()) return { el: $('leader'), msg: '請輸入會後負責人' };
-  if (!radio('space')) return { el: document.querySelector('.seg3'), msg: '請選擇使用空間' };
-  if (!radio('last')) return { el: document.querySelector('input[name="last"]').closest('.seg'), msg: '請選擇我們是不是最後離開者' };
+/* 列出所有還沒完成的地方（依畫面由上到下）：{ el: 紅字要放在它後面, msg, scroll } */
+function findAllMissing() {
+  const list = [];
+  const add = (el, msg) => { if (el) list.push({ el, msg }); };
+  if (radio('unit') === 'other' && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
+  if (radio('purpose') === 'other' && !$('purposeOther').value.trim()) add($('purposeOther'), '尚未填寫');
+  if (!$('date').value) add($('date'), '尚未選擇');
+  if (!$('timeStart').value || !$('timeEnd').value) add(document.querySelector('.time-row'), '尚未選擇');
+  if (!$('leader').value.trim()) add($('leader'), '尚未填寫');
+  if (!radio('space')) add(document.querySelector('.seg3'), '尚未選擇');
+  if (!radio('last')) add(document.querySelector('input[name="last"]').closest('.seg'), '尚未選擇');
   if (radio('last') === 'no') {
     const entries = document.querySelectorAll('.other-entry');
-    const list = filledOthers();
-    if (!list.length) return { el: entries[0], msg: '請輸入還在使用的單位' };
-    for (let i = 0; i < others.length; i++) {
-      const o = others[i];
-      if (!o.unit.trim() && !o.places.length) continue; // 空白的那筆略過
-      if (!o.unit.trim()) return { el: entries[i].querySelector('[data-field="unit"]'), msg: '請輸入還在使用的單位或小組名稱' };
-      if (!o.places.length) return { el: entries[i].querySelector('.seg'), msg: '請選擇對方使用的場地' };
+    if (!filledOthers().length) {
+      add(entries[0].querySelector('[data-field="unit"]'), '尚未填寫');
+      add(entries[0].querySelector('.seg'), '尚未選擇');
+    } else {
+      others.forEach((o, i) => {
+        if (!o.unit.trim() && !o.places.length) return; // 空白的那筆略過
+        if (!o.unit.trim()) add(entries[i].querySelector('[data-field="unit"]'), '尚未填寫');
+        if (!o.places.length) add(entries[i].querySelector('.seg'), '尚未選擇');
+      });
     }
   }
   const p = plan();
-  for (const id of requiredChecks(p)) {
-    if (!checked.has(id)) {
+  if (p) {
+    for (const id of requiredChecks(p)) {
+      if (checked.has(id)) continue;
       const input = document.querySelector(`input[data-id="${id}"]`);
-      return { el: input ? input.closest('.check') : null, msg: '還有檢查項目沒有勾選' };
+      if (input) list.push({ el: input.closest('.check').querySelector('.text'), msg: '尚未檢查', inside: true });
     }
   }
-  return null;
+  return list;
+}
+
+/* 在畫面上標紅字 */
+function markErrors(list) {
+  document.querySelectorAll('.err-msg').forEach((el) => el.remove());
+  if (!showErrors) return;
+  for (const m of list) {
+    const tag = document.createElement(m.inside ? 'small' : 'div');
+    tag.className = 'err-msg';
+    tag.textContent = m.msg;
+    if (m.inside) m.el.appendChild(tag);
+    else m.el.insertAdjacentElement('afterend', tag);
+  }
 }
 
 function buildText() {
@@ -327,8 +346,8 @@ function buildText() {
 
 function update() {
   const p = plan();
-  const missing = findMissing();
-  const ready = !missing;
+  const missingList = findAllMissing();
+  const ready = missingList.length === 0;
 
   if (p) {
     for (const s of p.sections) {
@@ -337,6 +356,7 @@ function update() {
       if (el) {
         el.textContent = `${done}/${s.items.length}`;
         el.classList.toggle('done', done === s.items.length);
+        el.classList.toggle('bad', showErrors && done < s.items.length);
       }
     }
   }
@@ -353,10 +373,9 @@ function update() {
   }
   prog.classList.toggle('ready', ready);
 
-  $('lineBtn').classList.toggle('locked', !ready);
-  $('copyBtn').classList.toggle('locked', !ready);
   $('previewCard').hidden = !ready;
   if (ready) $('preview').textContent = buildText();
+  markErrors(missingList);
 
   saveState();
 }
@@ -406,6 +425,7 @@ function loadState() {
 }
 
 function resetForm() {
+  showErrors = false;
   checked.clear();
   others = [newOther()];
   try { localStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
@@ -433,14 +453,14 @@ function toast(msg) {
 }
 
 function showMissing() {
-  const m = findMissing();
-  if (!m) return false;
-  toast(m.msg);
-  if (m.el) {
-    m.el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    m.el.classList.add('missing');
-    setTimeout(() => m.el.classList.remove('missing'), 1800);
-  }
+  const list = findAllMissing();
+  if (!list.length) return false;
+  showErrors = true;
+  update();
+  toast(`還有 ${list.length} 處尚未完成，已用紅字標示`);
+  const first = list[0].el.closest('.check, .field, .seg, .time-row, .other-entry') || list[0].el;
+  const top = first.getBoundingClientRect().top + window.scrollY - 90;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
   return true;
 }
 
