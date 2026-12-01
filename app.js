@@ -82,7 +82,11 @@ function todayStr() {
 
 /* 有填單位或場地的「還在使用的單位」 */
 function filledOthers() {
-  return others.filter((o) => o.unit.trim() || o.places.length);
+  return others.filter((o) => o.unit.trim() || o.leader.trim() || o.places.length);
+}
+
+function ourUnit() {
+  return radio('unit') === 'other' ? $('unitOther').value.trim() || '○○' : DEFAULT_UNIT;
 }
 
 /* ---------- 依目前選擇決定要檢查哪些區塊 ---------- */
@@ -110,10 +114,8 @@ function plan() {
     const onlyRooms = places.length > 0 && places.every((p) => ROOMS.has(p));
     if (onlyRooms) {
       sections.push({ key: 'power', items: [0] });
-      handover = '空調冷卻水塔由對方負責';
-    } else {
-      handover = '電器室機櫃電源、空調冷卻水塔由對方負責';
     }
+    handover = true;
   }
 
   return { space, last, sections, handover };
@@ -131,13 +133,13 @@ function renderOthers() {
 
     const unit = document.createElement('input');
     unit.type = 'text';
-    unit.placeholder = '單位或小組名稱';
+    unit.placeholder = '請填寫使用單位';
     unit.value = o.unit;
     unit.dataset.field = 'unit';
 
     const leader = document.createElement('input');
     leader.type = 'text';
-    leader.placeholder = '負責人';
+    leader.placeholder = '請填寫負責人';
     leader.value = o.leader;
     leader.dataset.field = 'leader';
 
@@ -235,11 +237,23 @@ function renderChecklist() {
   update();
 }
 
-function otherLine(o) {
+function otherSentence(o) {
   const unit = o.unit.trim() || '○○';
-  const leader = o.leader.trim();
+  const leader = o.leader.trim() || '○○○';
   const places = o.places.length ? o.places.join('、') : '○○';
-  return `${unit}${leader ? `（負責人${leader}）` : ''}使用${places}`;
+  return { unit, leader, places };
+}
+
+/* 結尾段落：一個單位一句話；兩個以上分行列出 */
+function handoverLines() {
+  const list = filledOthers();
+  const items = (list.length ? list : [newOther()]).map(otherSentence);
+  const head = `${ourUnit()}會後已檢查完成，`;
+  if (items.length === 1) {
+    const o = items[0];
+    return [`${head}尚有${o.unit}在使用${o.places}，由${o.leader}會後檢查。`];
+  }
+  return [`${head}尚有以下單位在使用：`, ...items.map((o) => `${o.unit}在使用${o.places}，由${o.leader}會後檢查。`)];
 }
 
 function renderHandover() {
@@ -247,15 +261,11 @@ function renderHandover() {
   const ul = document.querySelector('#sec-handover ul');
   if (!p || !p.handover || !ul) return;
   ul.innerHTML = '';
-  const list = filledOthers();
-  (list.length ? list : [newOther()]).forEach((o) => {
+  handoverLines().forEach((line) => {
     const li = document.createElement('li');
-    li.textContent = otherLine(o);
+    li.textContent = line;
     ul.appendChild(li);
   });
-  const li = document.createElement('li');
-  li.textContent = p.handover;
-  ul.appendChild(li);
 }
 
 function requiredChecks(p) {
@@ -279,11 +289,13 @@ function findAllMissing() {
     const entries = document.querySelectorAll('.other-entry');
     if (!filledOthers().length) {
       add(entries[0].querySelector('[data-field="unit"]'), '尚未填寫');
+      add(entries[0].querySelector('[data-field="leader"]'), '尚未填寫');
       add(entries[0].querySelector('.seg'), '尚未選擇');
     } else {
       others.forEach((o, i) => {
-        if (!o.unit.trim() && !o.places.length) return; // 空白的那筆略過
+        if (!o.unit.trim() && !o.leader.trim() && !o.places.length) return; // 空白的那筆略過
         if (!o.unit.trim()) add(entries[i].querySelector('[data-field="unit"]'), '尚未填寫');
+        if (!o.leader.trim()) add(entries[i].querySelector('[data-field="leader"]'), '尚未填寫');
         if (!o.places.length) add(entries[i].querySelector('.seg'), '尚未選擇');
       });
     }
@@ -336,11 +348,7 @@ function buildText() {
     s.items.forEach((i) => lines.push(`☑${def.items[i]}`));
   });
 
-  if (p.handover) {
-    lines.push('', '尚有單位使用：');
-    filledOthers().forEach((o) => lines.push(otherLine(o)));
-    lines.push(p.handover);
-  }
+  if (p.handover) lines.push('', ...handoverLines());
   return lines.join('\n');
 }
 
@@ -506,6 +514,7 @@ document.addEventListener('change', (e) => {
   }
   if (t.name === 'unit' || t.name === 'purpose') {
     syncOtherInputs();
+    renderHandover();
     const other = t.name === 'unit' ? $('unitOther') : $('purposeOther');
     if (t.value === 'other') other.focus();
     update();
@@ -523,8 +532,8 @@ document.addEventListener('input', (e) => {
   if (!t.matches('input[type="text"]')) return;
   if (t.dataset.field) {
     others[Number(t.closest('.other-entry').dataset.idx)][t.dataset.field] = t.value;
-    renderHandover();
   }
+  renderHandover();
   update();
 });
 
