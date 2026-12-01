@@ -320,3 +320,42 @@ button.primary.locked {
   color: var(--muted);
   padding: 4px 0 16px;
 }
+
+/* 還在使用的單位 */
+.label small { font-weight: 400; font-size: 14px; }
+
+.other-entry {
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.other-entry input[type="text"] + input[type="text"] { margin-top: 8px; }
+
+.other-entry .places-label {
+  display: block;
+  font-size: 14px;
+  color: var(--muted);
+  margin: 10px 0 6px;
+}
+
+.other-entry .remove {
+  margin-top: 10px;
+  width: 100%;
+  min-height: 40px;
+  font-size: 15px;
+  border-color: var(--line);
+  color: var(--muted);
+  background: #fff;
+}
+
+.seg.places { grid-template-columns: 1fr 1fr 1fr; }
+
+.seg.places span { min-height: 44px; font-size: 15px; }
+
+button.add { width: 100%; min-height: 46px; }
+
+.handover-list { margin: 0; padding-left: 0; list-style: none; }
+
+.handover-list li + li { margin-top: 6px; }

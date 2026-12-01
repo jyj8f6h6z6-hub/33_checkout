@@ -60,27 +60,23 @@
         <label><input type="radio" name="space" value="small" /><span>小會場</span></label>
         <label><input type="radio" name="space" value="both" /><span>兩個都用</span></label>
       </div>
-      <p class="note">※使用的會場請檢查；未使用的會場若無人也請一併檢查，若有其他單位使用，請註明對方單位及負責人。</p>
+    </section>
 
-      <div id="unusedBlock" hidden>
-        <span class="label" id="unusedLabel">未使用的會場</span>
-        <div class="seg" role="radiogroup">
-          <label><input type="radio" name="unused" value="empty" checked /><span>無人，一併檢查</span></label>
-          <label><input type="radio" name="unused" value="others" /><span>其他單位使用</span></label>
-        </div>
-        <div id="othersBlock" class="sub" hidden>
-          <input type="text" id="othersUnit" placeholder="對方單位" />
-          <input type="text" id="othersLeader" placeholder="對方負責人" />
-        </div>
-
-        <div id="lastBlock" class="sub" hidden>
-          <span class="label">我們是最後離開者嗎？</span>
-          <div class="seg" role="radiogroup">
-            <label><input type="radio" name="last" value="yes" /><span>是</span></label>
-            <label><input type="radio" name="last" value="no" /><span>否，對方還在</span></label>
-          </div>
-        </div>
+    <section class="card">
+      <h2>離開狀況</h2>
+      <span class="label">我們是最後離開者嗎？<br /><small>（大會場、小會場、小房間都沒有人了）</small></span>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="last" value="yes" /><span>是，檢查所有設備</span></label>
+        <label><input type="radio" name="last" value="no" /><span>否，還有人在使用</span></label>
       </div>
+
+      <div id="othersBlock" class="sub" hidden>
+        <span class="label">還在使用的單位</span>
+        <div id="othersList"></div>
+        <button type="button" id="addOther" class="ghost add">＋再加一個單位</button>
+      </div>
+
+      <p class="note">※最後離開請檢查所有設備；非最後離開，請檢查我們使用的場地，並註明還在使用的單位。</p>
     </section>
 
     <section id="checklist"></section>
@@ -102,7 +98,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot">v1.0.0・J.C</footer>
+  <footer class="foot">v1.0.1</footer>
 
   <script src="app.js"></script>
 </body>
