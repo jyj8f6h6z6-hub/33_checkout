@@ -3,13 +3,14 @@
 const TITLE = '【33.58.93.94會場使用後離場檢查】';
 const DEFAULT_UNIT = '文二學生專項';
 const DEFAULT_PURPOSE = '禱告聚會';
+const MORNING_PURPOSE = '主日晨興';
 const STATE_KEY = 'checkout-state-v2';
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
 const SECTIONS = {
   big: {
-    title: '大會場（前）',
+    title: '大會場',
     items: [
       '電燈關閉',
       '水冷式落地箱型機關閉',
@@ -23,7 +24,7 @@ const SECTIONS = {
     ],
   },
   small: {
-    title: '小會場（後）',
+    title: '小會場',
     items: [
       '電燈關閉',
       '水冷式落地箱型機關閉',
@@ -48,6 +49,13 @@ const SECTIONS = {
       '電盤空調冷卻水塔開關、風扇開關關閉',
     ],
   },
+};
+
+// 主日晨興（早上 8–9 點）只列用得到的項目（數字為上方 items 的順序，從 0 起算）
+const MORNING_ITEMS = {
+  big: [0, 1, 2, 7, 8], // 不列麥克風、門外燈、樓梯燈、招牌燈
+  small: [0, 1, 2, 4, 5], // 不列麥克風
+  power: [1], // 不列電器室機櫃電源
 };
 
 const PLACES = ['大會場', '小會場', '101.102室', '103室', '104室', '105室'];
@@ -98,15 +106,18 @@ function plan() {
 
   // 每個區塊：{ key, items: [索引...] }
   const sections = [];
-  const all = (key) => SECTIONS[key].items.map((_, i) => i);
+  const morning = radio('purpose') === 'morning';
+  const all = (key) => (morning && MORNING_ITEMS[key] ? MORNING_ITEMS[key] : SECTIONS[key].items.map((_, i) => i));
+  const venues = morning ? ['small', 'big'] : ['big', 'small']; // 晨興主要用小會場，排前面
   let handover = null;
   let onlyRooms = false;
 
   if (last === 'yes') {
-    ['big', 'small', 'rooms', 'toilet', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
+    [...venues, 'rooms', 'toilet', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
   } else {
-    if (space === 'big' || space === 'both') sections.push({ key: 'big', items: all('big') });
-    if (space === 'small' || space === 'both') sections.push({ key: 'small', items: all('small') });
+    venues.forEach((key) => {
+      if (space === key || space === 'both') sections.push({ key, items: all(key) });
+    });
     sections.push({ key: 'toilet', items: all('toilet') });
 
     // 還在的人只用小房間：電器室機櫃仍由我們關（小房間不用麥克風），冷卻水塔交給對方
@@ -115,7 +126,8 @@ function plan() {
     onlyRooms = places.length > 0 && places.every((p) => ROOMS.has(p));
     if (onlyRooms) {
       // 小房間沒開箱型機時，冷卻水塔也由我們關
-      sections.push({ key: 'power', items: radio('roomAc') === 'no' ? [0, 1] : [0] });
+      const items = (radio('roomAc') === 'no' ? [0, 1] : [0]).filter((i) => all('power').includes(i));
+      if (items.length) sections.push({ key: 'power', items });
     }
     handover = true;
   }
@@ -323,7 +335,7 @@ function markErrors(list) {
 function buildText() {
   const p = plan();
   const unit = radio('unit') === 'other' ? $('unitOther').value.trim() : DEFAULT_UNIT;
-  const purpose = radio('purpose') === 'other' ? $('purposeOther').value.trim() : DEFAULT_PURPOSE;
+  const purpose = { other: $('purposeOther').value.trim(), morning: MORNING_PURPOSE }[radio('purpose')] || DEFAULT_PURPOSE;
   const [y, m, d] = $('date').value.split('-').map(Number);
   const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
   const time = `${m}/${d}（${wd}）${$('timeStart').value}–${$('timeEnd').value}`;
@@ -447,6 +459,18 @@ function resetForm() {
 
 /* ---------- 互動 ---------- */
 
+/* 選主日晨興：時間改 08:00–09:00、使用空間選小會場；改回其他事由時，時間還原成晚上 */
+function applyPurposeDefaults(value) {
+  if (value === 'morning') {
+    $('timeStart').value = '08:00';
+    $('timeEnd').value = '09:00';
+    setRadio('space', 'small');
+  } else if ($('timeStart').value === '08:00' && $('timeEnd').value === '09:00') {
+    $('timeStart').value = '20:00';
+    $('timeEnd').value = '21:30';
+  }
+}
+
 let toastTimer = null;
 function toast(msg) {
   const t = $('toast');
@@ -508,12 +532,13 @@ document.addEventListener('change', (e) => {
     renderChecklist(); // 只用小房間時，電器室機櫃要出現
     return;
   }
+  if (t.name === 'purpose') applyPurposeDefaults(t.value);
   if (t.name === 'unit' || t.name === 'purpose') {
     syncOtherInputs();
     renderHandover();
     const other = t.name === 'unit' ? $('unitOther') : $('purposeOther');
     if (t.value === 'other') other.focus();
-    update();
+    if (t.name === 'purpose') renderChecklist(); else update();
     return;
   }
   if (t.name === 'space' || t.name === 'last' || t.name === 'roomAc') {
