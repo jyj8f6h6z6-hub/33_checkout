@@ -1,6 +1,6 @@
 'use strict';
 
-const TITLE = '【33.58.93.94聚會所使用後離場檢查】';
+const TITLE = '【第33.58.93.94聚會所使用後離場檢查】';
 const DEFAULT_UNIT = '文二學生專項';
 const DEFAULT_PURPOSE = '禱告聚會';
 const MORNING_PURPOSE = '主日晨興';
