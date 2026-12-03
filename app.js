@@ -75,6 +75,17 @@ const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 const $ = (id) => document.getElementById(id);
 const checked = new Set();
 let showErrors = false; // 第一次按「複製文字」或「傳送到 LINE」後才顯示紅字
+let doneAt = null; // 檢查完成時間：第一次按「複製文字」或「傳送到 LINE」時記錄；之後改了內容就重新記錄
+
+function fmtDateTime(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+function stampDone() {
+  if (!doneAt) doneAt = new Date();
+  update();
+}
 let others = [newOther()];
 
 function newOther() {
@@ -361,6 +372,7 @@ function buildText() {
     `使用時間：${time}`,
     `使用空間：${space}`,
     `會後負責人：${$('leader').value.trim()}`,
+    `檢查完成時間：${fmtDateTime(doneAt || new Date())}`,
   ];
 
   p.sections.forEach((s, n) => {
@@ -421,6 +433,7 @@ function saveState() {
       space: radio('space'), last: radio('last'), roomAc: radio('roomAc'),
       others,
       checked: [...checked],
+      doneAt: doneAt ? doneAt.getTime() : null,
     };
     localStorage.setItem(STATE_KEY, JSON.stringify(state));
     localStorage.setItem(LEADER_KEY, $('leader').value.trim());
@@ -452,9 +465,11 @@ function loadState() {
     }));
   }
   (s.checked || []).forEach((id) => checked.add(id));
+  if (s.doneAt) doneAt = new Date(s.doneAt);
 }
 
 function resetForm() {
+  doneAt = null;
   showErrors = false;
   checked.clear();
   others = [newOther()];
@@ -531,6 +546,7 @@ async function copyText(text) {
 }
 
 document.addEventListener('change', (e) => {
+  doneAt = null; // 內容改了，完成時間重新記錄
   const t = e.target;
   if (t.matches('input[type="checkbox"][data-id]')) {
     if (t.checked) checked.add(t.dataset.id); else checked.delete(t.dataset.id);
@@ -563,6 +579,7 @@ document.addEventListener('change', (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  doneAt = null;
   const t = e.target;
   if (!t.matches('input[type="text"]')) return;
   if (t.dataset.field) {
@@ -604,6 +621,7 @@ function closeSheet() {
 
 $('lineBtn').addEventListener('click', () => {
   if (showMissing()) return;
+  stampDone();
   openSheet();
 });
 
@@ -829,6 +847,7 @@ function makeImageFile() {
 
 $('copyBtn').addEventListener('click', async () => {
   if (showMissing()) return;
+  stampDone();
   const ok = await copyText(buildText());
   toast(ok ? '已複製，可以貼到 LINE' : '無法自動複製，請長按下方傳送內容複製');
 });
