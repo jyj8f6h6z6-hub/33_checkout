@@ -872,8 +872,29 @@ syncOtherInputs();
 renderOthers();
 renderChecklist();
 
+/* ---------- 有新版本時提示更新 ---------- */
+
+function showUpdateBar() {
+  $('updateBar').hidden = false;
+}
+
+$('updateBar').addEventListener('click', () => {
+  saveState(); // 已勾的項目先存起來，重新整理後還在
+  window.location.reload();
+});
+
 if ('serviceWorker' in navigator) {
+  // 第一次安裝不提示；之前已有舊版在運作，換成新版時才提示
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (hadController) showUpdateBar();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js').catch(() => {});
+    navigator.serviceWorker.register('service-worker.js').then((reg) => {
+      // iPhone 主畫面 App 從背景切回來時不會重新載入，所以切回來時主動檢查有沒有新版
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') reg.update().catch(() => {});
+      });
+    }).catch(() => {});
   });
 }
