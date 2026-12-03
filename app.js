@@ -4,49 +4,58 @@ const TITLE = '【33.58.93.94會場使用後離場檢查】';
 const DEFAULT_UNIT = '文二學生專項';
 const DEFAULT_PURPOSE = '禱告聚會';
 const MORNING_PURPOSE = '主日晨興';
-const STATE_KEY = 'checkout-state-v2';
+const STATE_KEY = 'checkout-state-v3'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
+// 每一項寫成「設備：狀態」，網頁上狀態靠右顯示，LINE 文字照原樣
 const SECTIONS = {
   big: {
     title: '大會場',
     items: [
-      '電燈關閉',
-      '水冷式落地箱型機關閉',
-      '大會場抽排風開關關閉',
-      '麥克風W1、W2放在電器室防潮箱內',
-      'B1大會場門外燈關閉',
-      'B1往1F樓梯燈關閉',
-      '1F外招牌燈關閉',
-      '大會場門關好並上鎖',
-      '大會場電動鐵捲門拉下',
+      '電燈：關閉',
+      '水冷式落地箱型機：關閉',
+      '大會場抽排風開關：關閉',
+      '麥克風W1、W2：放在電器室防潮箱內',
+      'B1大會場門外燈：關閉',
+      'B1往1F樓梯燈：關閉',
+      '1F外招牌燈：關閉',
+      '大會場門：關好並上鎖',
+      '大會場電動鐵捲門：拉下',
     ],
   },
   small: {
     title: '小會場',
     items: [
-      '電燈關閉',
-      '水冷式落地箱型機關閉',
-      '小會場抽排風開關關閉',
-      '麥克風W3、W4放在電器室防潮箱內',
-      '小會場門關好',
-      '小會場外通往一樓的門關好',
+      '電燈：關閉',
+      '水冷式落地箱型機：關閉',
+      '小會場抽排風開關：關閉',
+      '麥克風W3、W4：放在電器室防潮箱內',
+      '小會場門：關好',
+      '小會場外通往一樓的門：關好',
     ],
   },
   rooms: {
     title: '小房間',
-    items: ['所有小房間空調及電燈均已關閉'],
+    items: ['所有小房間空調及電燈：關閉'],
   },
   toilet: {
     title: '廁所',
-    items: ['男、女廁洗手台水龍頭關緊', '男、女廁電燈關閉'],
+    items: [
+      '男、女廁洗手台水龍頭：關緊',
+      '男、女廁洗手台下清潔用水龍頭：關緊',
+      '男、女廁電燈：關閉',
+    ],
+  },
+  water: {
+    title: '飲水機',
+    items: ['飲水機開關：關閉'], // 只有最後離開時列出
   },
   power: {
     title: '電器室及電盤',
     items: [
-      '電器室機櫃電源關閉（含大、小會場麥克風）',
-      '電盤空調冷卻水塔開關、風扇開關關閉',
+      '電器室機櫃電源：關閉',
+      '電盤空調冷卻水塔開關、風扇開關：關閉',
     ],
   },
 };
@@ -113,7 +122,7 @@ function plan() {
   let onlyRooms = false;
 
   if (last === 'yes') {
-    [...venues, 'rooms', 'toilet', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
+    [...venues, 'rooms', 'toilet', 'water', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
   } else {
     venues.forEach((key) => {
       if (space === key || space === 'both') sections.push({ key, items: all(key) });
@@ -224,10 +233,14 @@ function renderChecklist() {
       input.checked = checked.has(id);
       const boxEl = document.createElement('span');
       boxEl.className = 'box';
+      const [name, state] = def.items[i].split('：');
       const text = document.createElement('span');
       text.className = 'text';
-      text.textContent = def.items[i];
-      row.append(input, boxEl, text);
+      text.textContent = name;
+      const st = document.createElement('span');
+      st.className = 'state';
+      st.textContent = state || '';
+      row.append(input, boxEl, text, st);
       card.appendChild(row);
     });
     box.appendChild(card);
@@ -417,7 +430,8 @@ function saveState() {
 function loadState() {
   try {
     $('leader').value = localStorage.getItem(LEADER_KEY) || '';
-    localStorage.removeItem('checkout-state-v1'); // v1.0.0 的舊格式
+    localStorage.removeItem('checkout-state-v1'); // 舊版格式
+    localStorage.removeItem('checkout-state-v2');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
