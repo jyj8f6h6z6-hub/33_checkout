@@ -589,11 +589,243 @@ $('addOther').addEventListener('click', () => {
   update();
 });
 
+/* ---------- 傳送到 LINE：文字或圖片 ---------- */
+
+let imagePromise = null;
+
+function openSheet() {
+  $('sheet').hidden = false;
+  imagePromise = makeImageFile(); // 先畫好，按「傳送圖片」時可以馬上分享
+}
+
+function closeSheet() {
+  $('sheet').hidden = true;
+}
+
 $('lineBtn').addEventListener('click', () => {
   if (showMissing()) return;
-  const url = 'https://line.me/R/share?text=' + encodeURIComponent(buildText());
-  window.location.href = url;
+  openSheet();
 });
+
+$('sendText').addEventListener('click', () => {
+  closeSheet();
+  window.location.href = 'https://line.me/R/share?text=' + encodeURIComponent(buildText());
+});
+
+$('sendImage').addEventListener('click', async () => {
+  const file = await (imagePromise || makeImageFile());
+  closeSheet();
+  if (!file) {
+    toast('無法產生圖片，請改用傳送文字');
+    return;
+  }
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try {
+      await navigator.share({ files: [file] });
+    } catch (e) {
+      if (e && e.name !== 'AbortError') downloadFile(file);
+    }
+    return;
+  }
+  downloadFile(file);
+});
+
+document.querySelectorAll('#sheet [data-close]').forEach((el) => el.addEventListener('click', closeSheet));
+
+function downloadFile(file) {
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = file.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+  toast('已下載圖片，請從相簿傳到 LINE');
+}
+
+/* 圖片內容：和 LINE 文字相同 */
+function buildModel() {
+  const lines = buildText().split('\n');
+  const p = plan();
+  const infoEnd = lines.indexOf('');
+  const info = lines.slice(1, infoEnd).map((l) => l.split('：'));
+  const sections = p.sections.map((s, n) => ({
+    title: `${NUMS[n]}、${SECTIONS[s.key].title}`,
+    items: s.items.map((i) => SECTIONS[s.key].items[i].split('：')),
+  }));
+  const tail = p.handover ? handoverLines() : [];
+  return { title: TITLE.replace(/[【】]/g, ''), info, sections, tail };
+}
+
+const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+const C = { green: '#2f5d50', soft: '#e6efeb', ink: '#1f2a27', muted: '#66736f', line: '#d8dfdc', bg: '#ffffff' };
+
+const NO_LINE_START = '。，、：；）」』！？';
+
+function wrapText(ctx, text, maxWidth) {
+  const out = [];
+  let line = '';
+  for (const ch of text) {
+    if (line && ctx.measureText(line + ch).width > maxWidth) {
+      if (NO_LINE_START.includes(ch) && line.length > 1) {
+        // 標點不放在行首：把上一個字一起帶到下一行
+        out.push(line.slice(0, -1));
+        line = line.slice(-1) + ch;
+      } else {
+        out.push(line);
+        line = ch;
+      }
+    } else {
+      line += ch;
+    }
+  }
+  if (line) out.push(line);
+  return out.length ? out : [''];
+}
+
+/* 畫一次量高度，再畫一次真的畫 */
+function drawCheckout(ctx, m, W, draw) {
+  const P = 56;
+  let y = 0;
+
+  // 標題列
+  const titleH = 150;
+  if (draw) {
+    ctx.fillStyle = C.green;
+    ctx.fillRect(0, 0, W, titleH);
+    ctx.fillStyle = '#fff';
+    ctx.font = `700 46px ${FONT}`;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(m.title, P, titleH / 2);
+  }
+  y = titleH + 40;
+
+  // 基本資料
+  ctx.font = `400 34px ${FONT}`;
+  for (const [label, value] of m.info) {
+    if (draw) {
+      ctx.textBaseline = 'top';
+      ctx.fillStyle = C.muted;
+      ctx.font = `400 34px ${FONT}`;
+      ctx.fillText(`${label}：`, P, y);
+      const lw = ctx.measureText(`${label}：`).width;
+      ctx.fillStyle = C.ink;
+      ctx.font = `700 34px ${FONT}`;
+      ctx.fillText(value || '', P + lw, y);
+    }
+    y += 52;
+  }
+  y += 20;
+
+  // 各區
+  const boxS = 40;
+  const nameX = P + boxS + 22;
+  const stateRight = W - P;
+  for (const sec of m.sections) {
+    y += 14;
+    if (draw) {
+      ctx.fillStyle = C.green;
+      ctx.font = `700 38px ${FONT}`;
+      ctx.textBaseline = 'top';
+      ctx.fillText(sec.title, P, y);
+    }
+    y += 62;
+    for (const [name, state] of sec.items) {
+      ctx.font = `700 34px ${FONT}`;
+      const stateW = ctx.measureText(state || '').width;
+      ctx.font = `400 34px ${FONT}`;
+      const nameLines = wrapText(ctx, name, stateRight - stateW - 28 - nameX);
+      const rowH = Math.max(boxS, nameLines.length * 46) + 26;
+      if (draw) {
+        // 分隔線
+        ctx.strokeStyle = C.line;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(P, y - 13);
+        ctx.lineTo(W - P, y - 13);
+        ctx.stroke();
+        // 勾選框
+        const by = y + (rowH - 26 - boxS) / 2;
+        ctx.fillStyle = C.green;
+        roundRect(ctx, P, by, boxS, boxS, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(P + 10, by + 21);
+        ctx.lineTo(P + 17, by + 29);
+        ctx.lineTo(P + 31, by + 12);
+        ctx.stroke();
+        // 設備名稱
+        ctx.fillStyle = C.ink;
+        ctx.font = `400 34px ${FONT}`;
+        ctx.textBaseline = 'top';
+        const textTop = y + (rowH - 26 - nameLines.length * 46) / 2 + 4;
+        nameLines.forEach((l, i) => ctx.fillText(l, nameX, textTop + i * 46));
+        // 狀態
+        ctx.fillStyle = C.green;
+        ctx.font = `700 34px ${FONT}`;
+        ctx.textAlign = 'right';
+        ctx.fillText(state || '', stateRight, y + (rowH - 26 - 46) / 2 + 4);
+        ctx.textAlign = 'left';
+      }
+      y += rowH;
+    }
+    y += 16;
+  }
+
+  // 結尾交代
+  if (m.tail.length) {
+    y += 10;
+    ctx.font = `400 34px ${FONT}`;
+    const lines = m.tail.flatMap((t) => wrapText(ctx, t, W - P * 2 - 40));
+    const boxH = lines.length * 50 + 44;
+    if (draw) {
+      ctx.fillStyle = C.soft;
+      roundRect(ctx, P, y, W - P * 2, boxH, 18);
+      ctx.fill();
+      ctx.fillStyle = C.ink;
+      ctx.textBaseline = 'top';
+      lines.forEach((l, i) => ctx.fillText(l, P + 20, y + 22 + i * 50));
+    }
+    y += boxH;
+  }
+  return y + P;
+}
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function makeImageFile() {
+  try {
+    const m = buildModel();
+    const W = 1080;
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    const H = drawCheckout(ctx, m, W, false);
+    canvas.width = W;
+    canvas.height = H;
+    ctx.fillStyle = C.bg;
+    ctx.fillRect(0, 0, W, H);
+    drawCheckout(ctx, m, W, true);
+    const name = `checkout-${$('date').value.replace(/-/g, '')}.png`;
+    return new Promise((resolve) => {
+      canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: 'image/png' }) : null), 'image/png');
+    });
+  } catch (e) {
+    return Promise.resolve(null);
+  }
+}
 
 $('copyBtn').addEventListener('click', async () => {
   if (showMissing()) return;
