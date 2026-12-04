@@ -86,6 +86,50 @@ function stampDone() {
   if (!doneAt) doneAt = new Date();
   update();
 }
+
+/* ---------- 時間防呆：使用結束 3 分鐘後才能送出（避免沒檢查就送出） ---------- */
+
+const SEND_DELAY_MIN = 3;
+let timeBlock = null; // 被擋下時記住「幾點後可送出」，用來顯示紅字
+
+function useEndAt() {
+  const date = $('date').value;
+  const end = $('timeEnd').value;
+  if (!date || !end) return null;
+  const [y, m, d] = date.split('-').map(Number);
+  const [hh, mm] = end.split(':').map(Number);
+  return new Date(y, m - 1, d, hh, mm);
+}
+
+function sendAllowedAt() {
+  const end = useEndAt();
+  return end ? new Date(end.getTime() + SEND_DELAY_MIN * 60 * 1000) : null;
+}
+
+/* 今天只寫時間，不是今天就連日期一起寫 */
+function fmtWhen(d) {
+  const p = (n) => String(n).padStart(2, '0');
+  const now = new Date();
+  const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+  return sameDay ? `${p(d.getHours())}:${p(d.getMinutes())}` : fmtDateTime(d);
+}
+
+function tooEarly() {
+  const at = sendAllowedAt();
+  return !!(at && Date.now() < at.getTime());
+}
+
+/* 還沒到可送出的時間：標紅字、捲到使用時間、跳提示，回傳 true 表示擋下 */
+function blockedByTime() {
+  if (!tooEarly()) { timeBlock = null; return false; }
+  timeBlock = sendAllowedAt();
+  update();
+  toast(`使用時間 ${fmtWhen(useEndAt())} 結束，${fmtWhen(timeBlock)} 後才能傳送。如果提早結束，請修改使用時間。`, 5000);
+  const row = document.querySelector('.time-row');
+  const top = row.getBoundingClientRect().top + window.scrollY - 120;
+  window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+  return true;
+}
 let others = [newOther()];
 
 function newOther() {
@@ -318,6 +362,7 @@ function findAllMissing() {
   if (radio('unit') === 'other' && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
   if (!$('date').value) add($('date'), '尚未選擇');
   if (!$('timeStart').value || !$('timeEnd').value) add(document.querySelector('.time-row'), '尚未選擇');
+  else if ($('timeEnd').value <= $('timeStart').value) add(document.querySelector('.time-row'), '結束時間要晚於開始時間');
   if (!$('leader').value.trim()) add($('leader'), '尚未填寫');
   if (!radio('space')) add(document.querySelector('.seg3'), '尚未選擇');
   if (!radio('last')) add(document.querySelector('input[name="last"]').closest('.seg'), '尚未選擇');
@@ -349,13 +394,19 @@ function findAllMissing() {
 /* 在畫面上標紅字 */
 function markErrors(list) {
   document.querySelectorAll('.err-msg').forEach((el) => el.remove());
-  if (!showErrors) return;
-  for (const m of list) {
+  for (const m of showErrors ? list : []) {
     const tag = document.createElement(m.inside ? 'small' : 'div');
     tag.className = 'err-msg';
     tag.textContent = m.msg;
     if (m.inside) m.el.appendChild(tag);
     else m.el.insertAdjacentElement('afterend', tag);
+  }
+  // 時間還沒到：在使用時間下方標紅字（時間一到自動消失）
+  if (timeBlock && tooEarly()) {
+    const tag = document.createElement('div');
+    tag.className = 'err-msg';
+    tag.textContent = `${fmtWhen(sendAllowedAt())} 後才能傳送（使用結束 ${SEND_DELAY_MIN} 分鐘後）`;
+    document.querySelector('.time-row').insertAdjacentElement('afterend', tag);
   }
 }
 
@@ -413,7 +464,8 @@ function update() {
   } else {
     const ids = requiredChecks(p);
     const done = ids.filter((id) => checked.has(id)).length;
-    prog.textContent = ready ? '全部完成，可以傳送' : `已勾選 ${done}/${ids.length} 項`;
+    if (ready && tooEarly()) prog.textContent = `全部完成，${fmtWhen(sendAllowedAt())} 後可傳送`;
+    else prog.textContent = ready ? '全部完成，可以傳送' : `已勾選 ${done}/${ids.length} 項`;
   }
   prog.classList.toggle('ready', ready);
 
@@ -507,12 +559,12 @@ function applyPurposeDefaults(value) {
 }
 
 let toastTimer = null;
-function toast(msg) {
+function toast(msg, ms = 2200) {
   const t = $('toast');
   t.textContent = msg;
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, ms);
 }
 
 function showMissing() {
@@ -583,6 +635,7 @@ document.addEventListener('change', (e) => {
   }
   if (t.name === 'purpose') lastPurpose = t.value;
   doneAt = null; // 內容改了，完成時間重新記錄
+  if (t.id === 'date' || t.id === 'timeStart' || t.id === 'timeEnd') timeBlock = null;
   if (t.matches('input[type="checkbox"][data-id]')) {
     if (t.checked) checked.add(t.dataset.id); else checked.delete(t.dataset.id);
     update();
@@ -655,6 +708,7 @@ function closeSheet() {
 
 $('lineBtn').addEventListener('click', () => {
   if (showMissing()) return;
+  if (blockedByTime()) return;
   stampDone();
   openSheet();
 });
@@ -881,6 +935,7 @@ function makeImageFile() {
 
 $('copyBtn').addEventListener('click', async () => {
   if (showMissing()) return;
+  if (blockedByTime()) return;
   stampDone();
   const ok = await copyText(buildText());
   toast(ok ? '已複製，可以貼到 LINE' : '無法自動複製，請長按下方傳送內容複製');
@@ -932,3 +987,11 @@ if ('serviceWorker' in navigator) {
     }).catch(() => {});
   });
 }
+
+/* 時間到了自動更新「幾點後可傳送」的提示與紅字 */
+setInterval(() => {
+  if (document.visibilityState === 'visible' && (timeBlock || tooEarly())) update();
+}, 30 * 1000);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && timeBlock) update();
+});
