@@ -116,7 +116,14 @@ const AREA_PRESETS = {
 
 const PLACES = ['大會場', '小會場', '101.102室', '103室', '104室', '105室'];
 const ROOMS = new Set(['101.102室', '103室', '104室', '105室']);
-const NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const DIGITS = ['', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+// 區塊編號（0 起算）：一、二…十、十一…二十、二十一…
+function cn(i) {
+  const n = i + 1;
+  if (n < 10) return DIGITS[n];
+  const t = Math.floor(n / 10);
+  return `${t === 1 ? '' : DIGITS[t]}十${DIGITS[n % 10]}`;
+}
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
 const $ = (id) => document.getElementById(id);
@@ -371,7 +378,7 @@ function renderChecklist() {
     const head = document.createElement('h2');
     head.className = 'section-title';
     const t = document.createElement('span');
-    t.textContent = `${NUMS[n]}、${def.title}`;
+    t.textContent = `${cn(n)}、${def.title}`;
     const count = document.createElement('span');
     count.className = 'count';
     head.append(t, count);
@@ -456,7 +463,7 @@ function renderClean() {
     const head = document.createElement('h2');
     head.className = 'section-title';
     const t = document.createElement('span');
-    t.textContent = `${NUMS[n]}、${def.title}`;
+    t.textContent = `${cn(n)}、${def.title}`;
     const count = document.createElement('span');
     count.className = 'count';
     head.append(t, count);
@@ -632,7 +639,7 @@ function buildText() {
   p.sections.forEach((s, n) => {
     const def = SECTIONS[s.key];
     if (!(bread && n === 0)) lines.push('');
-    lines.push(`${NUMS[n]}、${def.title}`);
+    lines.push(`${cn(n)}、${def.title}`);
     s.items.forEach((i) => lines.push(`☑${def.items[i]}`));
   });
 
@@ -643,7 +650,7 @@ function buildText() {
     lines.push('', `【整潔】負責區域：${areas.map((k) => CLEAN[k].title).join('、')}`);
     areas.forEach((key, n) => {
       if (n > 0) lines.push('');
-      lines.push(`${NUMS[n]}、${CLEAN[key].title}`);
+      lines.push(`${cn(n)}、${CLEAN[key].title}`);
       CLEAN[key].items.forEach((item, i) => {
         if (cleanStatus[`${key}-${i}`] === 'na') lines.push(`${item.split('：')[0]}：未使用`);
         else lines.push(`☑${item}`);
@@ -980,7 +987,7 @@ let imagePromise = null;
 
 function openSheet() {
   $('sheet').hidden = false;
-  imagePromise = makeImageFile(); // 先畫好，按「傳送圖片」時可以馬上分享
+  imagePromise = makeImageFiles(); // 先畫好，按「傳送圖片」時可以馬上分享
 }
 
 function closeSheet() {
@@ -1000,70 +1007,85 @@ $('sendText').addEventListener('click', () => {
 });
 
 $('sendImage').addEventListener('click', async () => {
-  const file = await (imagePromise || makeImageFile());
+  const files = await (imagePromise || makeImageFiles());
   closeSheet();
-  if (!file) {
+  if (!files) {
     toast('無法產生圖片，請改用傳送文字');
     return;
   }
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  if (navigator.canShare && navigator.canShare({ files })) {
     try {
-      await navigator.share({ files: [file] });
+      await navigator.share({ files });
     } catch (e) {
-      if (e && e.name !== 'AbortError') downloadFile(file);
+      if (e && e.name !== 'AbortError') downloadFiles(files);
     }
     return;
   }
-  downloadFile(file);
+  downloadFiles(files);
 });
 
 document.querySelectorAll('#sheet [data-close]').forEach((el) => el.addEventListener('click', closeSheet));
 
-function downloadFile(file) {
-  const url = URL.createObjectURL(file);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = file.name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 10000);
-  toast('已下載圖片，請從相簿傳到 LINE');
+function downloadFiles(files) {
+  files.forEach((file, i) => setTimeout(() => {
+    const url = URL.createObjectURL(file);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }, i * 400));
+  toast(files.length > 1 ? `已下載 ${files.length} 張圖片，請從相簿傳到 LINE` : '已下載圖片，請從相簿傳到 LINE');
 }
 
-/* 圖片內容：和 LINE 文字相同 */
-function buildModel() {
+/* 圖片內容：和 LINE 文字相同；擘餅聚會分兩張（水電門禁、整潔） */
+function buildPages() {
   const lines = buildText().split('\n');
   const p = plan();
   const infoEnd = lines.indexOf('');
-  const info = lines.slice(1, infoEnd).map((l) => l.split('：'));
+  const info = lines.slice(1, infoEnd).map((l) => {
+    const k = l.indexOf('：');
+    return [l.slice(0, k), l.slice(k + 1)];
+  });
+  const get = (label) => (info.find(([l]) => l === label) || [])[1] || '';
   const bread = isBread();
-  // 依序畫：分部標題、各區、結尾交代
-  const blocks = [];
-  if (bread) blocks.push({ type: 'part', text: '水電門禁' });
-  p.sections.forEach((s, n) => blocks.push({
+
+  const power = [];
+  if (bread) power.push({ type: 'part', text: '水電門禁' });
+  p.sections.forEach((s, n) => power.push({
     type: 'section',
-    title: `${NUMS[n]}、${SECTIONS[s.key].title}`,
+    title: `${cn(n)}、${SECTIONS[s.key].title}`,
     items: s.items.map((i) => [...SECTIONS[s.key].items[i].split('：'), true]),
   }));
-  if (p.handover) blocks.push({ type: 'tail', lines: handoverLines() });
-  if (bread) {
-    const areas = selectedAreas();
-    blocks.push({ type: 'part', text: `整潔　負責區域：${areas.map((k) => CLEAN[k].title).join('、')}` });
-    areas.forEach((key, n) => blocks.push({
-      type: 'section',
-      title: `${NUMS[n]}、${CLEAN[key].title}`,
-      items: CLEAN[key].items.map((item, i) => {
-        const [name, state] = item.split('：');
-        return cleanStatus[`${key}-${i}`] === 'na' ? [name, '未使用', false] : [name, state, true];
-      }),
-    }));
-  }
-  return { title: TITLE.replace(/[【】]/g, ''), info, blocks };
+  if (p.handover) power.push({ type: 'tail', lines: handoverLines() });
+  if (!bread) return [{ page: '', info, blocks: power }];
+
+  const areas = selectedAreas();
+  const clean = [{ type: 'part', text: `整潔　負責區域：${areas.map((k) => CLEAN[k].title).join('、')}` }];
+  areas.forEach((key, n) => clean.push({
+    type: 'section',
+    title: `${cn(n)}、${CLEAN[key].title}`,
+    items: CLEAN[key].items.map((item, i) => {
+      const [name, state] = item.split('：');
+      return cleanStatus[`${key}-${i}`] === 'na' ? [name, '未使用', false] : [name, state, true];
+    }),
+  }));
+  // 第 2 張只放精簡基本資料，單獨看也知道是哪一次
+  const brief = [
+    [null, `${get('使用時間')}｜${get('使用事由')}`],
+    [null, `${get('使用單位')}｜會後負責人：${get('會後負責人')}`],
+  ];
+  return [
+    { page: '第1頁，共2頁', info, blocks: power },
+    { page: '第2頁，共2頁', info: brief, blocks: clean },
+  ];
 }
 
 const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-const C = { green: '#2f5d50', soft: '#e6efeb', ink: '#1f2a27', muted: '#66736f', line: '#d8dfdc', bg: '#ffffff' };
+// 墨綠金：主色、淡色色帶、強調色（金）、文字、次要文字、分隔線、背景
+const C = { green: '#24493d', soft: '#e3e9e2', gold: '#a9822f', ink: '#1f2622', muted: '#7a7d76', line: '#e4dfd3', bg: '#f4f2ea' };
 
 const NO_LINE_START = '。，、：；）」』！？';
 
@@ -1093,32 +1115,52 @@ function drawCheckout(ctx, m, W, draw) {
   const P = 56;
   let y = 0;
 
-  // 標題列
-  const titleH = 150;
+  // 頁碼（左上角）
+  if (m.page) {
+    if (draw) {
+      ctx.fillStyle = C.muted;
+      ctx.font = `400 26px ${FONT}`;
+      ctx.textBaseline = 'top';
+      ctx.fillText(m.page, P, 34);
+    }
+    y = 78;
+  } else {
+    y = 48;
+  }
+
+  // 標題：左邊一條主色線
   if (draw) {
     ctx.fillStyle = C.green;
-    ctx.fillRect(0, 0, W, titleH);
-    ctx.fillStyle = '#fff';
-    ctx.font = `700 46px ${FONT}`;
-    ctx.textBaseline = 'middle';
-    ctx.fillText(m.title, P, titleH / 2);
+    roundRect(ctx, P, y, 10, 108, 5);
+    ctx.fill();
+    ctx.textBaseline = 'top';
+    ctx.fillStyle = C.muted;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.fillText('第33.58.93.94聚會所', P + 30, y + 4);
+    ctx.fillStyle = C.green;
+    ctx.font = `700 50px ${FONT}`;
+    ctx.fillText('使用後離場檢查', P + 30, y + 46);
   }
-  y = titleH + 40;
+  y += 108 + 38;
 
   // 基本資料
-  ctx.font = `400 34px ${FONT}`;
   for (const [label, value] of m.info) {
+    ctx.font = `400 34px ${FONT}`;
+    const lw = label ? ctx.measureText(`${label}：`).width : 0;
+    ctx.font = `${label ? 700 : 400} 34px ${FONT}`;
+    const vl = wrapText(ctx, value || '', W - P * 2 - lw);
     if (draw) {
       ctx.textBaseline = 'top';
-      ctx.fillStyle = C.muted;
-      ctx.font = `400 34px ${FONT}`;
-      ctx.fillText(`${label}：`, P, y);
-      const lw = ctx.measureText(`${label}：`).width;
+      if (label) {
+        ctx.fillStyle = C.muted;
+        ctx.font = `400 34px ${FONT}`;
+        ctx.fillText(`${label}：`, P, y);
+      }
       ctx.fillStyle = C.ink;
-      ctx.font = `700 34px ${FONT}`;
-      ctx.fillText(value || '', P + lw, y);
+      ctx.font = `${label ? 700 : 400} 34px ${FONT}`;
+      vl.forEach((l, i) => ctx.fillText(l, P + lw, y + i * 48));
     }
-    y += 52;
+    y += vl.length * 48 + 4;
   }
   y += 20;
 
@@ -1131,14 +1173,14 @@ function drawCheckout(ctx, m, W, draw) {
       y += 10;
       ctx.font = `700 36px ${FONT}`;
       const pl = wrapText(ctx, b.text, W - P * 2 - 40);
-      const h = pl.length * 48 + 28;
+      const h = pl.length * 48 + 36;
       if (draw) {
-        ctx.fillStyle = C.green;
+        ctx.fillStyle = C.soft;
         roundRect(ctx, P, y, W - P * 2, h, 14);
         ctx.fill();
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = C.green;
         ctx.textBaseline = 'top';
-        pl.forEach((l, i) => ctx.fillText(l, P + 20, y + 14 + i * 48));
+        pl.forEach((l, i) => ctx.fillText(l, P + 24, y + 22 + i * 48));
       }
       y += h + 16;
       continue;
@@ -1167,6 +1209,12 @@ function drawCheckout(ctx, m, W, draw) {
       ctx.font = `700 38px ${FONT}`;
       ctx.textBaseline = 'top';
       ctx.fillText(sec.title, P, y);
+      const done = sec.items.filter((it) => it[2]).length;
+      ctx.fillStyle = C.gold;
+      ctx.font = `700 30px ${FONT}`;
+      ctx.textAlign = 'right';
+      ctx.fillText(`${done}/${sec.items.length}`, W - P, y + 6);
+      ctx.textAlign = 'left';
     }
     y += 62;
     for (const [name, state, done] of sec.items) {
@@ -1235,24 +1283,30 @@ function roundRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-function makeImageFile() {
+function drawPage(m, name) {
+  const W = 1080;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  const H = drawCheckout(ctx, m, W, false);
+  canvas.width = W;
+  canvas.height = H;
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, W, H);
+  drawCheckout(ctx, m, W, true);
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: 'image/png' }) : null), 'image/png');
+  });
+}
+
+/* 產生圖片檔（擘餅聚會兩張，其他一張）；失敗回傳 null */
+async function makeImageFiles() {
   try {
-    const m = buildModel();
-    const W = 1080;
-    const canvas = document.createElement('canvas');
-    const ctx = canvas.getContext('2d');
-    const H = drawCheckout(ctx, m, W, false);
-    canvas.width = W;
-    canvas.height = H;
-    ctx.fillStyle = C.bg;
-    ctx.fillRect(0, 0, W, H);
-    drawCheckout(ctx, m, W, true);
-    const name = `checkout-${$('date').value.replace(/-/g, '')}.png`;
-    return new Promise((resolve) => {
-      canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: 'image/png' }) : null), 'image/png');
-    });
+    const pages = buildPages();
+    const base = `checkout-${$('date').value.replace(/-/g, '')}`;
+    const files = await Promise.all(pages.map((m, i) => drawPage(m, pages.length > 1 ? `${base}-${i + 1}.png` : `${base}.png`)));
+    return files.every(Boolean) ? files : null;
   } catch (e) {
-    return Promise.resolve(null);
+    return null;
   }
 }
 
