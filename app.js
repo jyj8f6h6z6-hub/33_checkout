@@ -1040,7 +1040,16 @@ function downloadFiles(files) {
   toast(files.length > 1 ? `已下載 ${files.length} 張圖片，請從相簿傳到 LINE` : '已下載圖片，請從相簿傳到 LINE');
 }
 
-/* 圖片內容：和 LINE 文字相同；擘餅聚會分兩張（水電門禁、整潔） */
+/* 圖片內容：和 LINE 文字相同；每張水電門禁最多 4 區、整潔最多 6 區，超過的換下一張 */
+const POWER_PER_PAGE = 4;
+const CLEAN_PER_PAGE = 6;
+
+function chunk(list, size) {
+  const out = [];
+  for (let i = 0; i < list.length; i += size) out.push(list.slice(i, i + size));
+  return out;
+}
+
 function buildPages() {
   const lines = buildText().split('\n');
   const p = plan();
@@ -1051,36 +1060,51 @@ function buildPages() {
   });
   const get = (label) => (info.find(([l]) => l === label) || [])[1] || '';
   const bread = isBread();
+  const groups = []; // 每張圖的區塊
 
-  const power = [];
-  if (bread) power.push({ type: 'part', text: '水電門禁' });
-  p.sections.forEach((s, n) => power.push({
+  // 水電門禁
+  const power = p.sections.map((s, n) => ({
     type: 'section',
     title: `${cn(n)}、${SECTIONS[s.key].title}`,
     items: s.items.map((i) => [...SECTIONS[s.key].items[i].split('：'), true]),
   }));
-  if (p.handover) power.push({ type: 'tail', lines: handoverLines() });
-  if (!bread) return [{ page: '', info, blocks: power }];
+  const powerPages = chunk(power, POWER_PER_PAGE);
+  powerPages.forEach((secs, i) => {
+    const blocks = [];
+    if (bread) blocks.push({ type: 'part', text: i ? '水電門禁（續）' : '水電門禁' });
+    blocks.push(...secs);
+    if (i === powerPages.length - 1 && p.handover) blocks.push({ type: 'tail', lines: handoverLines() });
+    groups.push(blocks);
+  });
 
-  const areas = selectedAreas();
-  const clean = [{ type: 'part', text: `整潔　負責區域：${areas.map((k) => CLEAN[k].title).join('、')}` }];
-  areas.forEach((key, n) => clean.push({
-    type: 'section',
-    title: `${cn(n)}、${CLEAN[key].title}`,
-    items: CLEAN[key].items.map((item, i) => {
-      const [name, state] = item.split('：');
-      return cleanStatus[`${key}-${i}`] === 'na' ? [name, '未使用', false] : [name, state, true];
-    }),
-  }));
-  // 第 2 張只放精簡基本資料，單獨看也知道是哪一次
+  // 整潔（擘餅聚會）
+  if (bread) {
+    const areas = selectedAreas();
+    const clean = areas.map((key, n) => ({
+      type: 'section',
+      title: `${cn(n)}、${CLEAN[key].title}`,
+      items: CLEAN[key].items.map((item, i) => {
+        const [name, state] = item.split('：');
+        return cleanStatus[`${key}-${i}`] === 'na' ? [name, '未使用', false] : [name, state, true];
+      }),
+    }));
+    const areaText = areas.map((k) => CLEAN[k].title).join('、');
+    chunk(clean, CLEAN_PER_PAGE).forEach((secs, i) => {
+      groups.push([{ type: 'part', text: i ? '整潔（續）' : `整潔　負責區域：${areaText}` }, ...secs]);
+    });
+  }
+
+  // 第 1 張放完整基本資料，其他張放精簡兩行，單獨看也知道是哪一次
   const brief = [
     [null, `${get('使用時間')}｜${get('使用事由')}`],
     [null, `${get('使用單位')}｜會後負責人：${get('會後負責人')}`],
   ];
-  return [
-    { page: '第1頁，共2頁', info, blocks: power },
-    { page: '第2頁，共2頁', info: brief, blocks: clean },
-  ];
+  const total = groups.length;
+  return groups.map((blocks, i) => ({
+    page: total > 1 ? `第${i + 1}頁，共${total}頁` : '',
+    info: i ? brief : info,
+    blocks,
+  }));
 }
 
 const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
