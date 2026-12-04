@@ -5,7 +5,7 @@ const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主
 const UNIT_LABELS = { student: '文二學生專項', 33: '33會所', 58: '58會所', 93: '93會所', 94: '94會所' };
 const UNIT_ORDER = ['student', '33', '58', '93', '94', 'other'];
 const GROUPS = { college: '大專', youth: '青少年', both: '大專及青少年' };
-const STATE_KEY = 'checkout-state-v5'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+const STATE_KEY = 'checkout-state-v6'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
@@ -239,6 +239,7 @@ function ourUnit() {
 function itemsFor(key) {
   const purpose = radio('purpose');
   if (purpose === 'morning' && MORNING_ITEMS[key]) return MORNING_ITEMS[key];
+  if (purpose === 'bread' && key === 'entrance') return []; // 擘餅聚會在早上，不列招牌燈、樓梯燈
   const all = SECTIONS[key].items.map((_, i) => i);
   if (key === 'toilet' && purpose !== 'bread') return all.filter((i) => i !== 3); // 浸池電熱器只在擘餅聚會
   return all;
@@ -729,6 +730,7 @@ function loadState() {
     localStorage.removeItem('checkout-state-v2');
     localStorage.removeItem('checkout-state-v3');
     localStorage.removeItem('checkout-state-v4');
+    localStorage.removeItem('checkout-state-v5');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
