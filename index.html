@@ -15,7 +15,7 @@
 
   <header class="top">
     <h1>第33.58.93.94聚會所<br />使用後離場檢查</h1>
-    <p class="subtitle"><span>僅供聚會後離場檢查使用｜</span><span>如有會後整潔需求，請使用紙本會場驗收單</span></p>
+    <p class="subtitle"><span>僅供禱告聚會、主日晨興後離場檢查使用｜</span><span>主日擘餅聚會或其他事由，請使用紙本場地整理會場驗收單</span></p>
   </header>
 
   <main id="form">
@@ -38,7 +38,6 @@
           <label><input type="radio" name="purpose" value="morning" /><span>主日晨興</span></label>
           <label><input type="radio" name="purpose" value="other" /><span>其他</span></label>
         </div>
-        <input type="text" id="purposeOther" class="other-input" placeholder="請輸入使用事由" hidden />
       </div>
 
       <div class="field">
@@ -119,9 +118,18 @@
     </div>
   </div>
 
+  <div id="notice" class="sheet notice" hidden>
+    <div class="sheet-backdrop" data-close-notice></div>
+    <div class="sheet-panel notice-panel" role="dialog" aria-modal="true" aria-labelledby="noticeText">
+      <p id="noticeText" class="notice-text">此表單目前主要係供學生專項於禱告聚會、主日晨興使用；如有其他用途請使用紙本場地整理會場驗收單</p>
+      <img class="notice-img" src="images/paper-form.png" width="1240" height="1754" alt="紙本場地整理會場驗收單" loading="lazy" />
+      <button type="button" id="noticeClose" class="primary" data-close-notice>關閉</button>
+    </div>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot">v1.1.4</footer>
+  <footer class="foot">v1.2.0</footer>
 
   <script src="app.js"></script>
 </body>

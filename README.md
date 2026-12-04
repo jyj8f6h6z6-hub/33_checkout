@@ -10,6 +10,7 @@
 - `app.js`：檢查項目、流程與 LINE 文字（檢查項目在檔案最上方的 `SECTIONS`）
 - `service-worker.js`：離線快取。改版時要更新 `CACHE_VERSION`
 - `manifest.webmanifest`、`icons/`：加到主畫面用
+- `images/paper-form.png`：使用事由點「其他」時，提醒視窗裡的紙本場地整理會場驗收單
 
 ## 修改檢查項目
 打開 `app.js`，改最上方 `SECTIONS` 裡的文字即可。改完同時把 `service-worker.js` 的 `CACHE_VERSION` 和頁尾版號改成新版本，手機才會換成新內容。

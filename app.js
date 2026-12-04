@@ -138,11 +138,15 @@ function plan() {
     venues.forEach((key) => {
       if (space === key || space === 'both') sections.push({ key, items: all(key) });
     });
-    sections.push({ key: 'toilet', items: all('toilet') });
 
-    // 還在的人只用小房間：電器室機櫃仍由我們關（小房間不用麥克風），冷卻水塔交給對方
     const list = filledOthers();
     const places = list.flatMap((o) => o.places);
+
+    // 廁所：留下來的單位有用大會場或小會場，就由他們負責，不列；只用小房間（或還沒勾場地）才列
+    const othersUseVenue = places.some((p) => p === '大會場' || p === '小會場');
+    if (!othersUseVenue) sections.push({ key: 'toilet', items: all('toilet') });
+
+    // 還在的人只用小房間：電器室機櫃仍由我們關（小房間不用麥克風），冷卻水塔交給對方
     onlyRooms = places.length > 0 && places.every((p) => ROOMS.has(p));
     if (onlyRooms) {
       // 小房間沒開箱型機時，冷卻水塔也由我們關
@@ -312,7 +316,6 @@ function findAllMissing() {
   const list = [];
   const add = (el, msg) => { if (el) list.push({ el, msg }); };
   if (radio('unit') === 'other' && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
-  if (radio('purpose') === 'other' && !$('purposeOther').value.trim()) add($('purposeOther'), '尚未填寫');
   if (!$('date').value) add($('date'), '尚未選擇');
   if (!$('timeStart').value || !$('timeEnd').value) add(document.querySelector('.time-row'), '尚未選擇');
   if (!$('leader').value.trim()) add($('leader'), '尚未填寫');
@@ -359,7 +362,7 @@ function markErrors(list) {
 function buildText() {
   const p = plan();
   const unit = radio('unit') === 'other' ? $('unitOther').value.trim() : DEFAULT_UNIT;
-  const purpose = { other: $('purposeOther').value.trim(), morning: MORNING_PURPOSE }[radio('purpose')] || DEFAULT_PURPOSE;
+  const purpose = radio('purpose') === 'morning' ? MORNING_PURPOSE : DEFAULT_PURPOSE;
   const [y, m, d] = $('date').value.split('-').map(Number);
   const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
   const time = `${m}/${d}（${wd}）${$('timeStart').value}–${$('timeEnd').value}`;
@@ -428,7 +431,7 @@ function saveState() {
     const state = {
       savedAt: Date.now(),
       unit: radio('unit'), unitOther: $('unitOther').value,
-      purpose: radio('purpose'), purposeOther: $('purposeOther').value,
+      purpose: radio('purpose'),
       date: $('date').value, timeStart: $('timeStart').value, timeEnd: $('timeEnd').value,
       space: radio('space'), last: radio('last'), roomAc: radio('roomAc'),
       others,
@@ -451,7 +454,9 @@ function loadState() {
   try { s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) { s = null; }
   if (!s || Date.now() - s.savedAt > STATE_MAX_AGE) return;
   setRadio('unit', s.unit); $('unitOther').value = s.unitOther || '';
-  setRadio('purpose', s.purpose); $('purposeOther').value = s.purposeOther || '';
+  // 使用事由「其他」已改為跳出提醒、不能選；舊版存的「其他」改回禱告聚會
+  setRadio('purpose', s.purpose === 'morning' ? 'morning' : 'default');
+  lastPurpose = radio('purpose');
   if (s.date) $('date').value = s.date;
   if (s.timeStart) $('timeStart').value = s.timeStart;
   if (s.timeEnd) $('timeEnd').value = s.timeEnd;
@@ -475,7 +480,8 @@ function resetForm() {
   others = [newOther()];
   try { localStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
   setRadio('unit', 'default'); $('unitOther').value = '';
-  setRadio('purpose', 'default'); $('purposeOther').value = '';
+  setRadio('purpose', 'default');
+  lastPurpose = 'default';
   $('date').value = todayStr();
   $('timeStart').value = '20:00';
   $('timeEnd').value = '21:30';
@@ -523,7 +529,6 @@ function showMissing() {
 
 function syncOtherInputs() {
   $('unitOther').hidden = radio('unit') !== 'other';
-  $('purposeOther').hidden = radio('purpose') !== 'other';
 }
 
 async function copyText(text) {
@@ -545,9 +550,39 @@ async function copyText(text) {
   }
 }
 
+/* ---------- 使用事由點「其他」：跳出提醒，關閉後回到原本的選擇 ---------- */
+
+let lastPurpose = 'default';
+let noticeReturnFocus = null;
+
+function openNotice() {
+  noticeReturnFocus = document.activeElement;
+  $('notice').hidden = false;
+  document.body.classList.add('no-scroll');
+  $('noticeClose').focus();
+}
+
+function closeNotice() {
+  $('notice').hidden = true;
+  document.body.classList.remove('no-scroll');
+  const back = document.querySelector(`input[name="purpose"][value="${lastPurpose}"]`);
+  (back || noticeReturnFocus || document.body).focus?.();
+}
+
+document.querySelectorAll('#notice [data-close-notice]').forEach((el) => el.addEventListener('click', closeNotice));
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !$('notice').hidden) closeNotice();
+});
+
 document.addEventListener('change', (e) => {
-  doneAt = null; // 內容改了，完成時間重新記錄
   const t = e.target;
+  if (t.name === 'purpose' && t.value === 'other') {
+    setRadio('purpose', lastPurpose); // 「其他」選不起來，內容沒有改變
+    openNotice();
+    return;
+  }
+  if (t.name === 'purpose') lastPurpose = t.value;
+  doneAt = null; // 內容改了，完成時間重新記錄
   if (t.matches('input[type="checkbox"][data-id]')) {
     if (t.checked) checked.add(t.dataset.id); else checked.delete(t.dataset.id);
     update();
@@ -566,8 +601,7 @@ document.addEventListener('change', (e) => {
   if (t.name === 'unit' || t.name === 'purpose') {
     syncOtherInputs();
     renderHandover();
-    const other = t.name === 'unit' ? $('unitOther') : $('purposeOther');
-    if (t.value === 'other') other.focus();
+    if (t.name === 'unit' && t.value === 'other') $('unitOther').focus();
     if (t.name === 'purpose') renderChecklist(); else update();
     return;
   }
