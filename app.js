@@ -4,7 +4,7 @@ const TITLE = '【第33.58.93.94聚會所使用後離場檢查】';
 const DEFAULT_UNIT = '文二學生專項';
 const DEFAULT_PURPOSE = '禱告聚會';
 const MORNING_PURPOSE = '主日晨興';
-const STATE_KEY = 'checkout-state-v3'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+const STATE_KEY = 'checkout-state-v4'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
@@ -34,6 +34,13 @@ const SECTIONS = {
       '小會場門：關好',
       '小會場外通往一樓的門：關好',
     ],
+  },
+  doors: {
+    title: '安全門',
+    items: [
+      '黑板後方安全門：關好並上鎖',
+      '小會場安全門：關好並上鎖',
+    ], // 門禁：不論使用哪個會場、是否最後離開都要檢查
   },
   rooms: {
     title: '小房間',
@@ -69,7 +76,7 @@ const MORNING_ITEMS = {
 
 const PLACES = ['大會場', '小會場', '101.102室', '103室', '104室', '105室'];
 const ROOMS = new Set(['101.102室', '103室', '104室', '105室']);
-const NUMS = ['一', '二', '三', '四', '五', '六'];
+const NUMS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
 const $ = (id) => document.getElementById(id);
@@ -177,11 +184,12 @@ function plan() {
   let onlyRooms = false;
 
   if (last === 'yes') {
-    [...venues, 'rooms', 'toilet', 'water', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
+    [...venues, 'doors', 'rooms', 'toilet', 'water', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
   } else {
     venues.forEach((key) => {
       if (space === key || space === 'both') sections.push({ key, items: all(key) });
     });
+    sections.push({ key: 'doors', items: all('doors') }); // 安全門一律檢查
 
     const list = filledOthers();
     const places = list.flatMap((o) => o.places);
@@ -500,6 +508,7 @@ function loadState() {
     $('leader').value = localStorage.getItem(LEADER_KEY) || '';
     localStorage.removeItem('checkout-state-v1'); // 舊版格式
     localStorage.removeItem('checkout-state-v2');
+    localStorage.removeItem('checkout-state-v3');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
