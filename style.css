@@ -474,3 +474,55 @@ button.add { width: 100%; min-height: 46px; }
   padding-bottom: env(safe-area-inset-bottom);
 }
 body.no-scroll { overflow: hidden; }
+
+/* v1.4.0：使用單位、分部標題、整潔項目 */
+.seg label.wide { grid-column: 1 / -1; }
+
+.part-title {
+  margin: 22px 4px 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--green);
+  color: #fff;
+  font-size: 18px;
+}
+
+#checklist > .part-title:first-child { margin-top: 8px; }
+
+.clean-row {
+  cursor: default;
+  align-items: center;
+}
+
+.clean-row .text { flex: 1; min-width: 0; }
+
+.clean-row .target {
+  display: block;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green);
+}
+
+.seg.mini {
+  flex: none;
+  grid-template-columns: auto auto;
+  gap: 6px;
+}
+
+.seg.mini span {
+  min-height: 40px;
+  padding: 6px 10px;
+  font-size: 15px;
+}
+
+.seg.mini input[value="na"]:checked + span {
+  background: var(--muted);
+  border-color: var(--muted);
+}
+
+button.all-done {
+  width: 100%;
+  min-height: 40px;
+  margin: 0 0 6px;
+  font-size: 15px;
+}

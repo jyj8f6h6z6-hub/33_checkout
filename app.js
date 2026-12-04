@@ -1,15 +1,23 @@
 'use strict';
 
 const TITLE = '【第33.58.93.94聚會所使用後離場檢查】';
-const DEFAULT_UNIT = '文二學生專項';
-const DEFAULT_PURPOSE = '禱告聚會';
-const MORNING_PURPOSE = '主日晨興';
-const STATE_KEY = 'checkout-state-v4'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主日擘餅聚會' };
+const UNIT_LABELS = { student: '文二學生專項', 33: '33會所', 58: '58會所', 93: '93會所', 94: '94會所' };
+const UNIT_ORDER = ['student', '33', '58', '93', '94', 'other'];
+const GROUPS = { college: '大專', youth: '青少年', both: '大專及青少年' };
+const STATE_KEY = 'checkout-state-v5'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
 // 每一項寫成「設備：狀態」，網頁上狀態靠右顯示，LINE 文字照原樣
 const SECTIONS = {
+  entrance: {
+    title: '正門入口',
+    items: [
+      '1F外招牌燈：關閉',
+      'B1往1F樓梯燈：關閉',
+    ], // 使用大會場就要關
+  },
   big: {
     title: '大會場',
     items: [
@@ -18,8 +26,6 @@ const SECTIONS = {
       '大會場抽排風開關：關閉',
       '麥克風W1、W2：放在電器室防潮箱內',
       'B1大會場門外燈：關閉',
-      'B1往1F樓梯燈：關閉',
-      '1F外招牌燈：關閉',
       '大會場門：關好並上鎖',
       '大會場電動鐵捲門：拉下',
     ],
@@ -52,6 +58,7 @@ const SECTIONS = {
       '男、女廁洗手台水龍頭：關緊',
       '男、女廁洗手台下清潔用水龍頭：關緊',
       '男、女廁電燈：關閉',
+      '浸池電熱器：關閉', // 只在主日擘餅聚會檢查
     ],
   },
   water: {
@@ -69,9 +76,42 @@ const SECTIONS = {
 
 // 主日晨興（早上 8–9 點）只列用得到的項目（數字為上方 items 的順序，從 0 起算）
 const MORNING_ITEMS = {
-  big: [0, 1, 2, 7, 8], // 不列麥克風、門外燈、樓梯燈、招牌燈
+  entrance: [], // 不列招牌燈、樓梯燈
+  big: [0, 1, 2, 5, 6], // 不列麥克風、門外燈
   small: [0, 1, 2, 4, 5], // 不列麥克風
   power: [1], // 不列電器室機櫃電源
+};
+
+/* 第二部分：整潔（只在主日擘餅聚會出現；每項選「完成」或「未使用」） */
+const CLEAN = {
+  entrance: { title: '1F正門入口', items: ['入口平台：已清掃', '入口樓梯：已清掃'] },
+  yard: { title: 'B1前庭', items: ['地面：已清掃', '掃具：已歸位', '清掃用具間：已整理'] },
+  big: {
+    title: '大會場',
+    items: ['地面：已清掃、拖地', '黑板：已擦拭', '桌椅：已歸位', '鋼琴布幔：已蓋好', '餅杯桌：無未清洗杯盤', '餅杯桌用品：已歸位'],
+  },
+  behind: { title: '黑板後區', items: ['地面：已清掃'] },
+  corridor: { title: '中廊', items: ['地面：已清掃', '儲藏櫃：已整理', '各類用品：已歸位'] },
+  toilet: { title: '廁所', items: ['男、女廁地面：已清掃', '男、女廁垃圾：已打包'] },
+  water: { title: '飲水機', items: ['旁邊垃圾桶：已打包'] },
+  small: {
+    title: '小會場',
+    items: ['地面：已清掃、拖地', '黑板：已擦拭', '椅子：已歸位', '鋼琴：已蓋好', '浸池：水已排空', '廚房：已整潔'],
+  },
+  rooms: {
+    title: '小房間',
+    items: ['101.102室地面：已清掃', '101.102室鋼琴：已蓋好', '103室（兒童室）地面：已清掃', '104室地面：已清掃', '105室（長老室）地面：已清掃'],
+  },
+  feast: { title: '愛筵', items: ['愛筵桌：已擦拭並歸位', '餐具：已清洗', '愛筵垃圾：已打包'] },
+  back: { title: '後門梯間', items: ['樓梯地面：已清掃', '整理用具間：已整理'] },
+  trash: { title: '垃圾清運', items: ['垃圾：已拿到垃圾場倒'] },
+};
+const CLEAN_ORDER = Object.keys(CLEAN);
+// 選了學生專項分組時，預先勾選的區域（可再取消或補勾）
+const AREA_PRESETS = {
+  college: ['small', 'rooms'],
+  youth: ['big', 'behind'],
+  both: ['big', 'behind', 'small', 'rooms'],
 };
 
 const PLACES = ['大會場', '小會場', '101.102室', '103室', '104室', '105室'];
@@ -81,6 +121,9 @@ const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六'];
 
 const $ = (id) => document.getElementById(id);
 const checked = new Set();
+const cleanStatus = {}; // 整潔項目：{ 'big-0': 'done' | 'na' }
+let cleanAreas = []; // 本次負責整理的區域
+let lastPreset = []; // 上一次分組預選的區域（換分組時先取消）
 let showErrors = false; // 第一次按「複製文字」或「傳送到 LINE」後才顯示紅字
 let doneAt = null; // 檢查完成時間：第一次按「複製文字」或「傳送到 LINE」時記錄；之後改了內容就重新記錄
 
@@ -164,8 +207,41 @@ function filledOthers() {
   return others.filter((o) => o.unit.trim() || o.places.length);
 }
 
+function isBread() {
+  return radio('purpose') === 'bread';
+}
+
+function units() {
+  return [...document.querySelectorAll('input[name="unit"]:checked')].map((el) => el.value);
+}
+
+function setUnits(list) {
+  document.querySelectorAll('input[name="unit"]').forEach((el) => { el.checked = list.includes(el.value); });
+}
+
+/* 使用單位文字：可複選；擘餅聚會時學生專項加上分組 */
+function unitText() {
+  const out = [];
+  for (const v of UNIT_ORDER) {
+    if (!units().includes(v)) continue;
+    if (v === 'other') out.push($('unitOther').value.trim() || '○○');
+    else if (v === 'student' && isBread() && radio('group')) out.push(`${UNIT_LABELS.student}（${GROUPS[radio('group')]}）`);
+    else out.push(UNIT_LABELS[v]);
+  }
+  return out.join('、') || '○○';
+}
+
 function ourUnit() {
-  return radio('unit') === 'other' ? $('unitOther').value.trim() || '○○' : DEFAULT_UNIT;
+  return unitText();
+}
+
+/* 第一部分各區要列哪幾項 */
+function itemsFor(key) {
+  const purpose = radio('purpose');
+  if (purpose === 'morning' && MORNING_ITEMS[key]) return MORNING_ITEMS[key];
+  const all = SECTIONS[key].items.map((_, i) => i);
+  if (key === 'toilet' && purpose !== 'bread') return all.filter((i) => i !== 3); // 浸池電熱器只在擘餅聚會
+  return all;
 }
 
 /* ---------- 依目前選擇決定要檢查哪些區塊 ---------- */
@@ -178,16 +254,18 @@ function plan() {
   // 每個區塊：{ key, items: [索引...] }
   const sections = [];
   const morning = radio('purpose') === 'morning';
-  const all = (key) => (morning && MORNING_ITEMS[key] ? MORNING_ITEMS[key] : SECTIONS[key].items.map((_, i) => i));
+  const all = itemsFor;
   const venues = morning ? ['small', 'big'] : ['big', 'small']; // 晨興主要用小會場，排前面
+  const push = (key, items) => { if (items.length) sections.push({ key, items }); };
   let handover = null;
   let onlyRooms = false;
 
   if (last === 'yes') {
-    [...venues, 'doors', 'rooms', 'toilet', 'water', 'power'].forEach((key) => sections.push({ key, items: all(key) }));
+    ['entrance', ...venues, 'doors', 'rooms', 'toilet', 'water', 'power'].forEach((key) => push(key, all(key)));
   } else {
+    if (space === 'big' || space === 'both') push('entrance', all('entrance')); // 招牌燈、樓梯燈跟著大會場
     venues.forEach((key) => {
-      if (space === key || space === 'both') sections.push({ key, items: all(key) });
+      if (space === key || space === 'both') push(key, all(key));
     });
     sections.push({ key: 'doors', items: all('doors') }); // 安全門一律檢查
 
@@ -270,9 +348,17 @@ function renderChecklist() {
   $('acHint').hidden = !(showAc && radio('roomAc') === 'yes');
   const box = $('checklist');
   box.innerHTML = '';
+  renderClean();
   if (!p) {
     update();
     return;
+  }
+
+  if (isBread()) {
+    const pt = document.createElement('h2');
+    pt.className = 'part-title';
+    pt.textContent = '水電門禁';
+    box.appendChild(pt);
   }
 
   p.sections.forEach((s, n) => {
@@ -328,6 +414,99 @@ function renderChecklist() {
   update();
 }
 
+/* ---------- 第二部分：整潔 ---------- */
+
+function buildAreaChips() {
+  const seg = $('areaSeg');
+  CLEAN_ORDER.forEach((key) => {
+    const lab = document.createElement('label');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.name = 'area';
+    cb.value = key;
+    const sp = document.createElement('span');
+    sp.textContent = CLEAN[key].title;
+    lab.append(cb, sp);
+    seg.appendChild(lab);
+  });
+}
+
+function syncAreaChips() {
+  document.querySelectorAll('input[name="area"]').forEach((el) => { el.checked = cleanAreas.includes(el.value); });
+}
+
+function selectedAreas() {
+  return CLEAN_ORDER.filter((k) => cleanAreas.includes(k));
+}
+
+function renderClean() {
+  const show = isBread();
+  $('cleanPart').hidden = !show;
+  const box = $('cleanList');
+  box.innerHTML = '';
+  if (!show) return;
+  syncAreaChips();
+  selectedAreas().forEach((key, n) => {
+    const def = CLEAN[key];
+    const card = document.createElement('section');
+    card.className = 'card';
+    card.id = `csec-${key}`;
+
+    const head = document.createElement('h2');
+    head.className = 'section-title';
+    const t = document.createElement('span');
+    t.textContent = `${NUMS[n]}、${def.title}`;
+    const count = document.createElement('span');
+    count.className = 'count';
+    head.append(t, count);
+    card.appendChild(head);
+
+    const allBtn = document.createElement('button');
+    allBtn.type = 'button';
+    allBtn.className = 'ghost all-done';
+    allBtn.dataset.allDone = key;
+    allBtn.textContent = '這區全部完成';
+    card.appendChild(allBtn);
+
+    def.items.forEach((item, i) => {
+      const id = `${key}-${i}`;
+      const [name, state] = item.split('：');
+      const row = document.createElement('div');
+      row.className = 'check clean-row';
+      const text = document.createElement('span');
+      text.className = 'text';
+      text.textContent = name;
+      const target = document.createElement('small');
+      target.className = 'target';
+      target.textContent = state;
+      text.appendChild(target);
+      const seg = document.createElement('div');
+      seg.className = 'seg mini';
+      [['done', '完成'], ['na', '未使用']].forEach(([v, label]) => {
+        const lab = document.createElement('label');
+        const r = document.createElement('input');
+        r.type = 'radio';
+        r.name = `clean-${id}`;
+        r.value = v;
+        r.dataset.clean = id;
+        r.checked = cleanStatus[id] === v;
+        const sp = document.createElement('span');
+        sp.textContent = label;
+        lab.append(r, sp);
+        seg.appendChild(lab);
+      });
+      row.append(text, seg);
+      card.appendChild(row);
+    });
+    box.appendChild(card);
+  });
+}
+
+function cleanIds() {
+  if (!isBread()) return [];
+  return selectedAreas().flatMap((key) => CLEAN[key].items.map((_, i) => `${key}-${i}`));
+}
+
 function otherSentence(o) {
   const unit = o.unit.trim() || '○○';
   const places = o.places.length ? o.places.join('、') : '○○';
@@ -367,7 +546,9 @@ function requiredChecks(p) {
 function findAllMissing() {
   const list = [];
   const add = (el, msg) => { if (el) list.push({ el, msg }); };
-  if (radio('unit') === 'other' && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
+  if (!units().length) add($('unitSeg'), '尚未選擇');
+  if (units().includes('other') && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
+  if (isBread() && units().includes('student') && !radio('group')) add($('groupBlock').querySelector('.seg'), '尚未選擇');
   if (!$('date').value) add($('date'), '尚未選擇');
   if (!$('timeStart').value || !$('timeEnd').value) add(document.querySelector('.time-row'), '尚未選擇');
   else if ($('timeEnd').value <= $('timeStart').value) add(document.querySelector('.time-row'), '結束時間要晚於開始時間');
@@ -396,6 +577,14 @@ function findAllMissing() {
       if (input) list.push({ el: input.closest('.check').querySelector('.text'), msg: '尚未檢查', inside: true });
     }
   }
+  if (isBread()) {
+    if (!cleanAreas.length) add($('areaSeg'), '尚未選擇');
+    for (const id of cleanIds()) {
+      if (cleanStatus[id]) continue;
+      const r = document.querySelector(`input[data-clean="${id}"]`);
+      if (r) list.push({ el: r.closest('.check').querySelector('.text'), msg: '尚未選擇', inside: true });
+    }
+  }
   return list;
 }
 
@@ -420,8 +609,8 @@ function markErrors(list) {
 
 function buildText() {
   const p = plan();
-  const unit = radio('unit') === 'other' ? $('unitOther').value.trim() : DEFAULT_UNIT;
-  const purpose = radio('purpose') === 'morning' ? MORNING_PURPOSE : DEFAULT_PURPOSE;
+  const unit = unitText();
+  const purpose = PURPOSES[radio('purpose')] || PURPOSES.default;
   const [y, m, d] = $('date').value.split('-').map(Number);
   const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
   const time = `${m}/${d}（${wd}）${$('timeStart').value}–${$('timeEnd').value}`;
@@ -437,13 +626,29 @@ function buildText() {
     `檢查完成時間：${fmtDateTime(doneAt || new Date())}`,
   ];
 
+  const bread = isBread();
+  if (bread) lines.push('', '【水電門禁】');
   p.sections.forEach((s, n) => {
     const def = SECTIONS[s.key];
-    lines.push('', `${NUMS[n]}、${def.title}`);
+    if (!(bread && n === 0)) lines.push('');
+    lines.push(`${NUMS[n]}、${def.title}`);
     s.items.forEach((i) => lines.push(`☑${def.items[i]}`));
   });
 
   if (p.handover) lines.push('', ...handoverLines());
+
+  if (bread) {
+    const areas = selectedAreas();
+    lines.push('', `【整潔】負責區域：${areas.map((k) => CLEAN[k].title).join('、')}`);
+    areas.forEach((key, n) => {
+      if (n > 0) lines.push('');
+      lines.push(`${NUMS[n]}、${CLEAN[key].title}`);
+      CLEAN[key].items.forEach((item, i) => {
+        if (cleanStatus[`${key}-${i}`] === 'na') lines.push(`${item.split('：')[0]}：未使用`);
+        else lines.push(`☑${item}`);
+      });
+    });
+  }
   return lines.join('\n');
 }
 
@@ -464,6 +669,17 @@ function update() {
     }
   }
 
+  for (const key of isBread() ? selectedAreas() : []) {
+    const n = CLEAN[key].items.length;
+    const done = CLEAN[key].items.filter((_, i) => cleanStatus[`${key}-${i}`]).length;
+    const el = document.querySelector(`#csec-${key} .count`);
+    if (el) {
+      el.textContent = `${done}/${n}`;
+      el.classList.toggle('done', done === n);
+      el.classList.toggle('bad', showErrors && done < n);
+    }
+  }
+
   const prog = $('progress');
   if (!radio('space')) {
     prog.textContent = '請先選擇使用空間';
@@ -471,7 +687,9 @@ function update() {
     prog.textContent = '請選擇我們是不是最後離開者';
   } else {
     const ids = requiredChecks(p);
-    const done = ids.filter((id) => checked.has(id)).length;
+    const cids = cleanIds();
+    const done = ids.filter((id) => checked.has(id)).length + cids.filter((id) => cleanStatus[id]).length;
+    ids.push(...cids);
     if (ready && tooEarly()) prog.textContent = `全部完成，${fmtWhen(sendAllowedAt())} 後可傳送`;
     else prog.textContent = ready ? '全部完成，可以傳送' : `已勾選 ${done}/${ids.length} 項`;
   }
@@ -490,7 +708,8 @@ function saveState() {
   try {
     const state = {
       savedAt: Date.now(),
-      unit: radio('unit'), unitOther: $('unitOther').value,
+      units: units(), unitOther: $('unitOther').value, group: radio('group'),
+      cleanAreas, cleanStatus, lastPreset,
       purpose: radio('purpose'),
       date: $('date').value, timeStart: $('timeStart').value, timeEnd: $('timeEnd').value,
       space: radio('space'), last: radio('last'), roomAc: radio('roomAc'),
@@ -509,14 +728,20 @@ function loadState() {
     localStorage.removeItem('checkout-state-v1'); // 舊版格式
     localStorage.removeItem('checkout-state-v2');
     localStorage.removeItem('checkout-state-v3');
+    localStorage.removeItem('checkout-state-v4');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) { s = null; }
   if (!s || Date.now() - s.savedAt > STATE_MAX_AGE) return;
-  setRadio('unit', s.unit); $('unitOther').value = s.unitOther || '';
-  // 使用事由「其他」已改為跳出提醒、不能選；舊版存的「其他」改回禱告聚會
-  setRadio('purpose', s.purpose === 'morning' ? 'morning' : 'default');
+  if (Array.isArray(s.units)) setUnits(s.units);
+  $('unitOther').value = s.unitOther || '';
+  if (s.group) setRadio('group', s.group);
+  if (Array.isArray(s.cleanAreas)) cleanAreas = s.cleanAreas.filter((k) => CLEAN[k]);
+  if (Array.isArray(s.lastPreset)) lastPreset = s.lastPreset;
+  if (s.cleanStatus && typeof s.cleanStatus === 'object') Object.assign(cleanStatus, s.cleanStatus);
+  // 使用事由「其他」會跳出提醒、不能選
+  setRadio('purpose', PURPOSES[s.purpose] ? s.purpose : 'default');
   lastPurpose = radio('purpose');
   if (s.date) $('date').value = s.date;
   if (s.timeStart) $('timeStart').value = s.timeStart;
@@ -540,13 +765,16 @@ function resetForm() {
   checked.clear();
   others = [newOther()];
   try { localStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
-  setRadio('unit', 'default'); $('unitOther').value = '';
+  setUnits(['student']); $('unitOther').value = '';
+  cleanAreas = [];
+  lastPreset = [];
+  Object.keys(cleanStatus).forEach((k) => delete cleanStatus[k]);
   setRadio('purpose', 'default');
   lastPurpose = 'default';
   $('date').value = todayStr();
   $('timeStart').value = '20:00';
   $('timeEnd').value = '21:30';
-  document.querySelectorAll('input[name="space"], input[name="last"], input[name="roomAc"]').forEach((el) => { el.checked = false; });
+  document.querySelectorAll('input[name="space"], input[name="last"], input[name="roomAc"], input[name="group"]').forEach((el) => { el.checked = false; });
   syncOtherInputs();
   renderOthers();
   renderChecklist();
@@ -556,15 +784,28 @@ function resetForm() {
 /* ---------- 互動 ---------- */
 
 /* 選主日晨興：時間改 08:00–09:00、使用空間選小會場；改回其他事由時，時間還原成晚上 */
-function applyPurposeDefaults(value) {
-  if (value === 'morning') {
-    $('timeStart').value = '08:00';
-    $('timeEnd').value = '09:00';
-    setRadio('space', 'small');
-  } else if ($('timeStart').value === '08:00' && $('timeEnd').value === '09:00') {
-    $('timeStart').value = '20:00';
-    $('timeEnd').value = '21:30';
+const PURPOSE_TIMES = { default: ['20:00', '21:30'], morning: ['08:00', '09:00'], bread: ['09:30', '13:00'] };
+
+/* 換事由時：時間若還是某個事由的預設值，就換成新事由的預設；晨興預選小會場、擘餅預選兩個都用 */
+function applyPurposeDefaults(value, prev) {
+  const [s0, e0] = [$('timeStart').value, $('timeEnd').value];
+  const untouched = Object.values(PURPOSE_TIMES).some(([a, b]) => a === s0 && b === e0);
+  if (untouched && PURPOSE_TIMES[value]) [$('timeStart').value, $('timeEnd').value] = PURPOSE_TIMES[value];
+  if (value === 'morning') setRadio('space', 'small');
+  if (value === 'bread') {
+    setRadio('space', 'both');
+    if (units().length === 1 && units()[0] === 'student' && prev !== 'bread') setUnits([]); // 擘餅聚會不預設單位
+  } else if (prev === 'bread' && !units().length) {
+    setUnits(['student']);
   }
+}
+
+/* 學生專項分組：預選常用區域（換分組時先取消上一次預選的） */
+function applyGroupPreset(group) {
+  cleanAreas = cleanAreas.filter((k) => !lastPreset.includes(k));
+  const add = AREA_PRESETS[group] || [];
+  add.forEach((k) => { if (!cleanAreas.includes(k)) cleanAreas.push(k); });
+  lastPreset = add;
 }
 
 let toastTimer = null;
@@ -589,7 +830,8 @@ function showMissing() {
 }
 
 function syncOtherInputs() {
-  $('unitOther').hidden = radio('unit') !== 'other';
+  $('unitOther').hidden = !units().includes('other');
+  $('groupBlock').hidden = !(isBread() && units().includes('student'));
 }
 
 async function copyText(text) {
@@ -642,9 +884,28 @@ document.addEventListener('change', (e) => {
     openNotice();
     return;
   }
+  const prevPurpose = lastPurpose;
   if (t.name === 'purpose') lastPurpose = t.value;
   doneAt = null; // 內容改了，完成時間重新記錄
   if (t.id === 'date' || t.id === 'timeStart' || t.id === 'timeEnd') timeBlock = null;
+  if (t.matches('input[type="radio"][data-clean]')) {
+    cleanStatus[t.dataset.clean] = t.value;
+    update();
+    return;
+  }
+  if (t.name === 'area') {
+    cleanAreas = [...document.querySelectorAll('input[name="area"]:checked')].map((el) => el.value);
+    renderClean();
+    update();
+    return;
+  }
+  if (t.name === 'group') {
+    applyGroupPreset(t.value);
+    renderHandover();
+    renderClean();
+    update();
+    return;
+  }
   if (t.matches('input[type="checkbox"][data-id]')) {
     if (t.checked) checked.add(t.dataset.id); else checked.delete(t.dataset.id);
     update();
@@ -659,11 +920,11 @@ document.addEventListener('change', (e) => {
     renderChecklist(); // 只用小房間時，電器室機櫃要出現
     return;
   }
-  if (t.name === 'purpose') applyPurposeDefaults(t.value);
+  if (t.name === 'purpose') applyPurposeDefaults(t.value, prevPurpose);
   if (t.name === 'unit' || t.name === 'purpose') {
     syncOtherInputs();
     renderHandover();
-    if (t.name === 'unit' && t.value === 'other') $('unitOther').focus();
+    if (t.name === 'unit' && t.value === 'other' && t.checked) $('unitOther').focus();
     if (t.name === 'purpose') renderChecklist(); else update();
     return;
   }
@@ -686,6 +947,15 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('click', (e) => {
+  const allBtn = e.target.closest('[data-all-done]');
+  if (allBtn) {
+    const key = allBtn.dataset.allDone;
+    CLEAN[key].items.forEach((_, i) => { cleanStatus[`${key}-${i}`] = 'done'; });
+    doneAt = null;
+    renderClean();
+    update();
+    return;
+  }
   const rm = e.target.closest('[data-remove]');
   if (!rm) return;
   others.splice(Number(rm.dataset.remove), 1);
@@ -765,12 +1035,29 @@ function buildModel() {
   const p = plan();
   const infoEnd = lines.indexOf('');
   const info = lines.slice(1, infoEnd).map((l) => l.split('：'));
-  const sections = p.sections.map((s, n) => ({
+  const bread = isBread();
+  // 依序畫：分部標題、各區、結尾交代
+  const blocks = [];
+  if (bread) blocks.push({ type: 'part', text: '水電門禁' });
+  p.sections.forEach((s, n) => blocks.push({
+    type: 'section',
     title: `${NUMS[n]}、${SECTIONS[s.key].title}`,
-    items: s.items.map((i) => SECTIONS[s.key].items[i].split('：')),
+    items: s.items.map((i) => [...SECTIONS[s.key].items[i].split('：'), true]),
   }));
-  const tail = p.handover ? handoverLines() : [];
-  return { title: TITLE.replace(/[【】]/g, ''), info, sections, tail };
+  if (p.handover) blocks.push({ type: 'tail', lines: handoverLines() });
+  if (bread) {
+    const areas = selectedAreas();
+    blocks.push({ type: 'part', text: `整潔　負責區域：${areas.map((k) => CLEAN[k].title).join('、')}` });
+    areas.forEach((key, n) => blocks.push({
+      type: 'section',
+      title: `${NUMS[n]}、${CLEAN[key].title}`,
+      items: CLEAN[key].items.map((item, i) => {
+        const [name, state] = item.split('：');
+        return cleanStatus[`${key}-${i}`] === 'na' ? [name, '未使用', false] : [name, state, true];
+      }),
+    }));
+  }
+  return { title: TITLE.replace(/[【】]/g, ''), info, blocks };
 }
 
 const FONT = '"PingFang TC", "Noto Sans TC", "Microsoft JhengHei", sans-serif';
@@ -833,11 +1120,45 @@ function drawCheckout(ctx, m, W, draw) {
   }
   y += 20;
 
-  // 各區
   const boxS = 40;
   const nameX = P + boxS + 22;
   const stateRight = W - P;
-  for (const sec of m.sections) {
+  for (const b of m.blocks) {
+    if (b.type === 'part') {
+      // 分部標題（水電門禁／整潔）
+      y += 10;
+      ctx.font = `700 36px ${FONT}`;
+      const pl = wrapText(ctx, b.text, W - P * 2 - 40);
+      const h = pl.length * 48 + 28;
+      if (draw) {
+        ctx.fillStyle = C.green;
+        roundRect(ctx, P, y, W - P * 2, h, 14);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.textBaseline = 'top';
+        pl.forEach((l, i) => ctx.fillText(l, P + 20, y + 14 + i * 48));
+      }
+      y += h + 16;
+      continue;
+    }
+    if (b.type === 'tail') {
+      // 結尾交代
+      y += 10;
+      ctx.font = `400 34px ${FONT}`;
+      const lines = b.lines.flatMap((t) => wrapText(ctx, t, W - P * 2 - 40));
+      const boxH = lines.length * 50 + 44;
+      if (draw) {
+        ctx.fillStyle = C.soft;
+        roundRect(ctx, P, y, W - P * 2, boxH, 18);
+        ctx.fill();
+        ctx.fillStyle = C.ink;
+        ctx.textBaseline = 'top';
+        lines.forEach((l, i) => ctx.fillText(l, P + 20, y + 22 + i * 50));
+      }
+      y += boxH + 20;
+      continue;
+    }
+    const sec = b;
     y += 14;
     if (draw) {
       ctx.fillStyle = C.green;
@@ -846,7 +1167,7 @@ function drawCheckout(ctx, m, W, draw) {
       ctx.fillText(sec.title, P, y);
     }
     y += 62;
-    for (const [name, state] of sec.items) {
+    for (const [name, state, done] of sec.items) {
       ctx.font = `700 34px ${FONT}`;
       const stateW = ctx.measureText(state || '').width;
       ctx.font = `400 34px ${FONT}`;
@@ -860,28 +1181,36 @@ function drawCheckout(ctx, m, W, draw) {
         ctx.moveTo(P, y - 13);
         ctx.lineTo(W - P, y - 13);
         ctx.stroke();
-        // 勾選框
         const by = y + (rowH - 26 - boxS) / 2;
-        ctx.fillStyle = C.green;
-        roundRect(ctx, P, by, boxS, boxS, 9);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 5;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(P + 10, by + 21);
-        ctx.lineTo(P + 17, by + 29);
-        ctx.lineTo(P + 31, by + 12);
-        ctx.stroke();
+        if (done) {
+          // 勾選框
+          ctx.fillStyle = C.green;
+          roundRect(ctx, P, by, boxS, boxS, 9);
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 5;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+          ctx.beginPath();
+          ctx.moveTo(P + 10, by + 21);
+          ctx.lineTo(P + 17, by + 29);
+          ctx.lineTo(P + 31, by + 12);
+          ctx.stroke();
+        } else {
+          // 未使用：空框
+          ctx.strokeStyle = C.line;
+          ctx.lineWidth = 3;
+          roundRect(ctx, P + 1.5, by + 1.5, boxS - 3, boxS - 3, 9);
+          ctx.stroke();
+        }
         // 設備名稱
-        ctx.fillStyle = C.ink;
+        ctx.fillStyle = done ? C.ink : C.muted;
         ctx.font = `400 34px ${FONT}`;
         ctx.textBaseline = 'top';
         const textTop = y + (rowH - 26 - nameLines.length * 46) / 2 + 4;
         nameLines.forEach((l, i) => ctx.fillText(l, nameX, textTop + i * 46));
         // 狀態
-        ctx.fillStyle = C.green;
+        ctx.fillStyle = done ? C.green : C.muted;
         ctx.font = `700 34px ${FONT}`;
         ctx.textAlign = 'right';
         ctx.fillText(state || '', stateRight, y + (rowH - 26 - 46) / 2 + 4);
@@ -890,23 +1219,6 @@ function drawCheckout(ctx, m, W, draw) {
       y += rowH;
     }
     y += 16;
-  }
-
-  // 結尾交代
-  if (m.tail.length) {
-    y += 10;
-    ctx.font = `400 34px ${FONT}`;
-    const lines = m.tail.flatMap((t) => wrapText(ctx, t, W - P * 2 - 40));
-    const boxH = lines.length * 50 + 44;
-    if (draw) {
-      ctx.fillStyle = C.soft;
-      roundRect(ctx, P, y, W - P * 2, boxH, 18);
-      ctx.fill();
-      ctx.fillStyle = C.ink;
-      ctx.textBaseline = 'top';
-      lines.forEach((l, i) => ctx.fillText(l, P + 20, y + 22 + i * 50));
-    }
-    y += boxH;
   }
   return y + P;
 }
@@ -965,6 +1277,7 @@ $('resetBtn').addEventListener('click', () => {
 
 /* ---------- 啟動 ---------- */
 
+buildAreaChips();
 loadState();
 syncOtherInputs();
 renderOthers();
