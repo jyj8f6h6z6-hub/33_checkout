@@ -7,7 +7,7 @@ const ONLY_STUDENT = true;
 
 const STUDENT = ['college', 'youth', 'both']; // 學生專項三個選項（單選）
 const UNIT_LABELS = {
-  college: '文二學生專項（大專）', youth: '文二學生專項（青少年）', both: '文二學生專項（大專及青少年）',
+  college: '文山二大區學生專項（大專）', youth: '文山二大區學生專項（青少年）', both: '文山二大區學生專項（大專及青少年）',
   33: '33會所', 58: '58會所', 93: '93會所', 94: '94會所',
 };
 const UNIT_ORDER = [...STUDENT, '33', '58', '93', '94', 'other'];

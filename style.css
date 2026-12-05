@@ -590,3 +590,4 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 
 .text .hint { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .shared-note { margin: 0 4px 12px; font-size: 14px; color: var(--muted); }
+.unit-sub { display: block; margin: -2px 0 8px; font-size: 15px; font-weight: 700; color: var(--green); }
