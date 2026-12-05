@@ -5,7 +5,7 @@ const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主
 const UNIT_LABELS = { student: '文二學生專項', 33: '33會所', 58: '58會所', 93: '93會所', 94: '94會所' };
 const UNIT_ORDER = ['student', '33', '58', '93', '94', 'other'];
 const GROUPS = { college: '大專', youth: '青少年', both: '大專及青少年' };
-const STATE_KEY = 'checkout-state-v6'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+const STATE_KEY = 'checkout-state-v7'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
@@ -23,7 +23,6 @@ const SECTIONS = {
     items: [
       '電燈：關閉',
       '水冷式落地箱型機：關閉',
-      '大會場抽排風開關：關閉',
       '麥克風W1、W2：放在電器室防潮箱內',
       'B1大會場門外燈：關閉',
       '大會場門：關好並上鎖',
@@ -35,7 +34,6 @@ const SECTIONS = {
     items: [
       '電燈：關閉',
       '水冷式落地箱型機：關閉',
-      '小會場抽排風開關：關閉',
       '麥克風W3、W4：放在電器室防潮箱內',
       '小會場門：關好',
       '小會場外通往一樓的門：關好',
@@ -70,16 +68,28 @@ const SECTIONS = {
     items: [
       '電器室機櫃電源：關閉',
       '電盤空調冷卻水塔開關、風扇開關：關閉',
+      '大會場抽排風開關：關閉',
+      '小會場抽排風開關：關閉',
+      '其他抽排風開關：全部關閉', // 非最後離開時狀態改為「無人使用區域已關閉」
     ],
   },
 };
 
+// 勾選畫面上的灰色小字（LINE 文字與圖片不放）
+const HINTS = { 'power-4': '男女廁、電器室、中廊、101、102、103、105、106' };
+
+// 項目文字（設備：狀態）；其他抽排風開關在非最後離開時狀態不同
+function itemText(key, i) {
+  if (key === 'power' && i === 4 && radio('last') === 'no') return '其他抽排風開關：無人使用區域已關閉';
+  return SECTIONS[key].items[i];
+}
+
 // 主日晨興（早上 8–9 點）只列用得到的項目（數字為上方 items 的順序，從 0 起算）
 const MORNING_ITEMS = {
   entrance: [], // 不列招牌燈、樓梯燈
-  big: [0, 1, 2, 5, 6], // 不列麥克風、門外燈
-  small: [0, 1, 2, 4, 5], // 不列麥克風
-  power: [1], // 不列電器室機櫃電源
+  big: [0, 1, 4, 5], // 不列麥克風、門外燈
+  small: [0, 1, 3, 4], // 不列麥克風
+  power: [1, 2, 3, 4], // 不列電器室機櫃電源
 };
 
 /* 第二部分：整潔（只在主日擘餅聚會出現；每項選「完成」或「未使用」） */
@@ -286,11 +296,16 @@ function plan() {
 
     // 還在的人只用小房間：電器室機櫃仍由我們關（小房間不用麥克風），冷卻水塔交給對方
     onlyRooms = places.length > 0 && places.every((p) => ROOMS.has(p));
+    const power = [];
     if (onlyRooms) {
       // 小房間沒開箱型機時，冷卻水塔也由我們關
-      const items = (radio('roomAc') === 'no' ? [0, 1] : [0]).filter((i) => all('power').includes(i));
-      if (items.length) sections.push({ key: 'power', items });
+      power.push(...(radio('roomAc') === 'no' ? [0, 1] : [0]));
     }
+    // 抽排風：我們用過、且沒有其他單位還在用的會場才關；其他抽排風一律列（無人使用區域已關閉）
+    if ((space === 'big' || space === 'both') && !places.includes('大會場')) power.push(2);
+    if ((space === 'small' || space === 'both') && !places.includes('小會場')) power.push(3);
+    power.push(4);
+    push('power', power.filter((i) => all('power').includes(i)));
     handover = true;
   }
 
@@ -394,10 +409,16 @@ function renderChecklist() {
       input.checked = checked.has(id);
       const boxEl = document.createElement('span');
       boxEl.className = 'box';
-      const [name, state] = def.items[i].split('：');
+      const [name, state] = itemText(s.key, i).split('：');
       const text = document.createElement('span');
       text.className = 'text';
       text.textContent = name;
+      if (HINTS[id]) {
+        const hint = document.createElement('small');
+        hint.className = 'hint';
+        hint.textContent = HINTS[id];
+        text.appendChild(hint);
+      }
       const st = document.createElement('span');
       st.className = 'state';
       st.textContent = state || '';
@@ -640,7 +661,7 @@ function buildText() {
     const def = SECTIONS[s.key];
     if (!(bread && n === 0)) lines.push('');
     lines.push(`${cn(n)}、${def.title}`);
-    s.items.forEach((i) => lines.push(`☑${def.items[i]}`));
+    s.items.forEach((i) => lines.push(`☑${itemText(s.key, i)}`));
   });
 
   if (p.handover) lines.push('', ...handoverLines());
@@ -738,6 +759,7 @@ function loadState() {
     localStorage.removeItem('checkout-state-v3');
     localStorage.removeItem('checkout-state-v4');
     localStorage.removeItem('checkout-state-v5');
+    localStorage.removeItem('checkout-state-v6');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
@@ -1066,7 +1088,7 @@ function buildPages() {
   const power = p.sections.map((s, n) => ({
     type: 'section',
     title: `${cn(n)}、${SECTIONS[s.key].title}`,
-    items: s.items.map((i) => [...SECTIONS[s.key].items[i].split('：'), true]),
+    items: s.items.map((i) => [...itemText(s.key, i).split('：'), true]),
   }));
   const powerPages = chunk(power, POWER_PER_PAGE);
   powerPages.forEach((secs, i) => {
