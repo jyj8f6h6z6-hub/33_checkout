@@ -407,12 +407,8 @@ function renderChecklist() {
     return;
   }
 
-  if (isBread()) {
-    const pt = document.createElement('h2');
-    pt.className = 'part-title';
-    pt.textContent = '水電門禁';
-    box.appendChild(pt);
-  }
+  box.appendChild(partTitle('power', '水電門禁'));
+  applyCollapse();
 
   // 勾選畫面說明：還有單位在用的會場不列（LINE 文字與圖片不放）
   if (p.shared.length) {
@@ -504,6 +500,49 @@ function syncAreaChips() {
 
 function selectedAreas() {
   return CLEAN_ORDER.filter((k) => cleanAreas.includes(k));
+}
+
+/* ---------- 大標題（水電門禁／整潔）：點一下收合、展開；捲動時固定在頂端 ---------- */
+
+const collapsed = { power: false, clean: false };
+const PART_BOX = { power: 'checklist', clean: 'cleanPart' };
+
+function partTitle(part, text) {
+  const h = document.createElement('h2');
+  h.className = 'part-title';
+  h.dataset.part = part;
+  h.setAttribute('role', 'button');
+  h.tabIndex = 0;
+  const t = document.createElement('span');
+  t.textContent = text;
+  const c = document.createElement('span');
+  c.className = 'part-count';
+  const chev = document.createElement('span');
+  chev.className = 'chev';
+  chev.setAttribute('aria-hidden', 'true');
+  h.append(t, c, chev);
+  return h;
+}
+
+function applyCollapse() {
+  Object.entries(PART_BOX).forEach(([part, id]) => {
+    const box = $(id);
+    box.classList.toggle('collapsed', collapsed[part]);
+    const h = box.querySelector(':scope > .part-title');
+    if (h) h.setAttribute('aria-expanded', String(!collapsed[part]));
+  });
+}
+
+function togglePart(h) {
+  const part = h.dataset.part;
+  const stuck = h.getBoundingClientRect().top <= 1; // 標題正固定在頂端
+  collapsed[part] = !collapsed[part];
+  applyCollapse();
+  // 收合時若標題原本固定在頂端，捲回標題的位置，避免畫面跳到別處
+  if (collapsed[part] && stuck) {
+    const top = $(PART_BOX[part]).getBoundingClientRect().top + window.scrollY;
+    window.scrollTo({ top: Math.max(0, top - 8) });
+  }
 }
 
 function renderClean() {
@@ -723,6 +762,18 @@ function update() {
   const missingList = findAllMissing();
   const ready = missingList.length === 0;
 
+  // 大標題上的進度
+  const pc = document.querySelector('#checklist .part-count');
+  if (pc) {
+    const ids = p ? requiredChecks(p) : [];
+    pc.textContent = ids.length ? `${ids.filter((id) => checked.has(id)).length}/${ids.length}` : '';
+  }
+  const cc = document.querySelector('#cleanPart .part-count');
+  if (cc) {
+    const cids = cleanIds();
+    cc.textContent = cids.length ? `${cids.filter((id) => cleanStatus[id]).length}/${cids.length}` : '';
+  }
+
   if (p) {
     for (const s of p.sections) {
       const done = s.items.filter((i) => checked.has(`${s.key}-${i}`)).length;
@@ -889,6 +940,11 @@ function showMissing() {
   const list = findAllMissing();
   if (!list.length) return false;
   showErrors = true;
+  // 收合的部分有漏勾，先展開
+  Object.entries(PART_BOX).forEach(([part, id]) => {
+    if (list.some((m) => $(id).contains(m.el))) collapsed[part] = false;
+  });
+  applyCollapse();
   update();
   toast(`還有 ${list.length} 處尚未完成，已用紅字標示`);
   const first = list[0].el.closest('.check, .field, .seg, .time-row, .other-entry') || list[0].el;
@@ -1013,6 +1069,11 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('click', (e) => {
+  const partH = e.target.closest('.part-title[data-part]');
+  if (partH) {
+    togglePart(partH);
+    return;
+  }
   const allBtn = e.target.closest('[data-all-done]');
   if (allBtn) {
     const key = allBtn.dataset.allDone;
@@ -1420,6 +1481,7 @@ if (ONLY_STUDENT) {
 } else {
   $('unitLabel').textContent = '使用單位（可複選）';
 }
+$('cleanPart').prepend(partTitle('clean', '整潔'));
 buildAreaChips();
 loadState();
 syncOtherInputs();

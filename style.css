@@ -591,3 +591,33 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 .text .hint { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .shared-note { margin: 0 4px 12px; font-size: 14px; color: var(--muted); }
 .unit-sub { display: block; margin: -2px 0 8px; font-size: 15px; font-weight: 700; color: var(--green); }
+
+/* v1.8.0：大標題可收合，捲動時固定在頂端（只在所屬部分範圍內固定，下一個大標題會把它推上去） */
+.part-title[data-part] {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  box-shadow: 0 -10px 0 var(--bg), 0 4px 10px rgba(60, 50, 20, 0.06);
+}
+.part-title .part-count { margin-left: auto; font-size: 15px; color: var(--gold); }
+.part-title .chev {
+  width: 9px; height: 9px;
+  border-right: 2.5px solid var(--green);
+  border-bottom: 2.5px solid var(--green);
+  transform: rotate(45deg);
+  margin: -4px 4px 0 2px;
+  transition: transform 0.2s;
+}
+.collapsed > .part-title .chev { transform: rotate(-45deg); margin-top: 0; }
+#checklist.collapsed > :not(.part-title),
+#cleanPart.collapsed > :not(.part-title) { display: none; }
+.part-title[data-part] { top: env(safe-area-inset-top, 0px); }
+/* 讓「整潔」標題碰到「水電門禁」標題時才把它推上去 */
+#checklist { display: flow-root; }
+#cleanPart > .part-title { margin-top: 0; }
