@@ -1,7 +1,7 @@
 'use strict';
 
 const TITLE = '【第33.58.93.94聚會所使用後離場檢查】';
-const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主日擘餅聚會' };
+const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主日擘餅聚會' }; // 其他：填空
 // 暫時只給學生專項使用；要恢復四個會所時改成 false
 const ONLY_STUDENT = true;
 
@@ -11,19 +11,25 @@ const UNIT_LABELS = {
   33: '33會所', 58: '58會所', 93: '93會所', 94: '94會所',
 };
 const UNIT_ORDER = [...STUDENT, '33', '58', '93', '94', 'other'];
-const SPACE_NAMES = { big: '大會場', small: '小會場', r12: '101.102室' };
-const STATE_KEY = 'checkout-state-v8'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+const SPACE_KEYS = ['big', 'small', 'r12', 'r103', 'r104', 'r105'];
+// LINE 文字用的名稱
+const SPACE_NAMES = { big: '大會場', small: '小會場', r12: '101.102室', r103: '103室（兒童室）', r104: '104室', r105: '105室（長老室）' };
+// 和「還在使用的單位」場地選項對應的名稱
+const PLACE_OF = { big: '大會場', small: '小會場', r12: '101.102室', r103: '103室', r104: '104室', r105: '105室' };
+const ROOM_KEYS = ['r103', 'r104', 'r105']; // 對應 SECTIONS.rooms 的項目順序
+const STATE_KEY = 'checkout-state-v9'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
 // 每一項寫成「設備：狀態」，網頁上狀態靠右顯示，LINE 文字照原樣
 const SECTIONS = {
   entrance: {
-    title: '正門入口',
+    title: 'B1前庭',
     items: [
       '1F外招牌燈：關閉',
-      'B1往1F樓梯燈：關閉',
-    ], // 使用大會場就要關
+      '前庭樓梯燈：關閉',
+      'B1前庭燈：關閉',
+    ], // 戶外燈：結束時間晚於 18:00 才列；使用大會場就要關
   },
   big: {
     title: '大會場',
@@ -31,7 +37,7 @@ const SECTIONS = {
       '電燈：關閉',
       '水冷式落地箱型機：關閉',
       '麥克風W1、W2：放在電器室防潮箱內',
-      'B1大會場門外燈：關閉',
+      '鵝頸麥克風：放在電器室防潮箱內',
       '大會場門：關好並上鎖',
       '大會場電動鐵捲門：拉下',
     ],
@@ -62,8 +68,12 @@ const SECTIONS = {
     ], // 門禁：不論使用哪個會場、是否最後離開都要檢查
   },
   rooms: {
-    title: '其他小房間',
-    items: ['103、104、105室空調及電燈：關閉'],
+    title: '小房間',
+    items: [
+      '103室（兒童室）空調及電燈：關閉',
+      '104室空調及電燈：關閉',
+      '105室（長老室）空調及電燈：關閉',
+    ], // 依序對應使用空間 r103、r104、r105
   },
   toilet: {
     title: '廁所',
@@ -71,7 +81,6 @@ const SECTIONS = {
       '男、女廁洗手台水龍頭：關緊',
       '男、女廁洗手台下清潔用水龍頭：關緊',
       '男、女廁電燈：關閉',
-      '浸池電熱器：關閉', // 只在主日擘餅聚會檢查
     ],
   },
   water: {
@@ -86,6 +95,7 @@ const SECTIONS = {
       '大會場抽排風開關：關閉',
       '小會場抽排風開關：關閉',
       '其他抽排風開關：全部關閉', // 非最後離開時狀態改為「無人使用區域已關閉」
+      '浸池電熱器：關閉', // 開關和小會場電燈在同一個電盤，跟著小會場檢查
     ],
   },
 };
@@ -101,21 +111,20 @@ function itemText(key, i) {
 
 // 主日晨興（早上 8–9 點）只列用得到的項目（數字為上方 items 的順序，從 0 起算）
 const MORNING_ITEMS = {
-  entrance: [], // 不列招牌燈、樓梯燈
-  big: [0, 1, 4, 5], // 不列麥克風、門外燈
+  big: [0, 1, 4, 5], // 不列麥克風
   small: [0, 1, 3, 4], // 不列麥克風
-  power: [1, 2, 3, 4], // 不列電器室機櫃電源
+  power: [1, 2, 3, 4, 5], // 不列電器室機櫃電源
 };
 
 /* 第二部分：整潔（只在主日擘餅聚會出現；每項選「完成」或「未使用」） */
 const CLEAN = {
   entrance: { title: '1F正門入口', items: ['入口平台：已清掃', '入口樓梯：已清掃'] },
-  yard: { title: 'B1前庭', items: ['地面：已清掃', '掃具：已歸位', '清掃用具間：已整理'] },
+  yard: { title: 'B1前庭', items: ['地面：已清掃', '掃具：已歸位'] },
   big: {
     title: '大會場',
     items: ['地面：已清掃、拖地', '黑板：已擦拭', '桌椅：已歸位', '鋼琴布幔：已蓋好', '餅杯桌：無未清洗杯盤', '餅杯桌用品：已歸位'],
   },
-  behind: { title: '黑板後區', items: ['地面：已清掃'] },
+  behind: { title: '黑板後區', items: ['地面：已清掃、拖地'] },
   corridor: { title: '中廊', items: ['地面：已清掃', '儲藏櫃：已整理', '各類用品：已歸位'] },
   toilet: { title: '廁所', items: ['男、女廁地面：已清掃', '男、女廁垃圾：已打包'] },
   water: { title: '飲水機', items: ['旁邊垃圾桶：已打包'] },
@@ -125,10 +134,10 @@ const CLEAN = {
   },
   rooms: {
     title: '小房間',
-    items: ['101.102室地面：已清掃', '101.102室鋼琴：已蓋好', '103室（兒童室）地面：已清掃', '104室地面：已清掃', '105室（長老室）地面：已清掃'],
+    items: ['101.102室地面：已清掃、拖地', '101.102室鋼琴：已蓋好', '103室（兒童室）地面：已清掃、拖地', '104室地面：已清掃、拖地', '105室（長老室）地面：已清掃、拖地'],
   },
   feast: { title: '愛筵', items: ['愛筵桌：已擦拭並歸位', '餐具：已清洗', '愛筵垃圾：已打包'] },
-  back: { title: '後門梯間', items: ['樓梯地面：已清掃', '整理用具間：已整理'] },
+  back: { title: '後門梯間', items: ['樓梯：已清掃', '掃具：已歸位'] },
   trash: { title: '垃圾清運', items: ['垃圾：已拿到垃圾場倒'] },
 };
 const CLEAN_ORDER = Object.keys(CLEAN);
@@ -269,7 +278,7 @@ function unitText() {
 
 /* 使用空間（可複選） */
 function spaces() {
-  return ['big', 'small', 'r12'].filter((v) => document.querySelector(`input[name="space"][value="${v}"]`).checked);
+  return SPACE_KEYS.filter((v) => document.querySelector(`input[name="space"][value="${v}"]`).checked);
 }
 
 function setSpaces(list) {
@@ -281,13 +290,16 @@ function ourUnit() {
 }
 
 /* 第一部分各區要列哪幾項 */
+/* B1前庭是戶外，結束時間晚於 18:00 才列 */
+function evening() {
+  return ($('timeEnd').value || '') > '18:00';
+}
+
 function itemsFor(key) {
   const purpose = radio('purpose');
+  if (key === 'entrance' && !evening()) return [];
   if (purpose === 'morning' && MORNING_ITEMS[key]) return MORNING_ITEMS[key];
-  if (purpose === 'bread' && key === 'entrance') return []; // 擘餅聚會在早上，不列招牌燈、樓梯燈
-  const all = SECTIONS[key].items.map((_, i) => i);
-  if (key === 'toilet' && purpose !== 'bread') return all.filter((i) => i !== 3); // 浸池電熱器只在擘餅聚會
-  return all;
+  return SECTIONS[key].items.map((_, i) => i);
 }
 
 /* ---------- 依目前選擇決定要檢查哪些區塊 ---------- */
@@ -312,13 +324,15 @@ function plan() {
   } else {
     const list = filledOthers();
     const places = list.flatMap((o) => o.places);
-    // 我們用過、但還有單位在用的會場：整區不列（含麥克風、抽排風），由最後離開的人檢查
-    shared = ours.filter((k) => places.includes(SPACE_NAMES[k]));
+    // 我們用過、但還有單位在用的場地：整區不列（含麥克風、抽排風），由最後離開的人檢查
+    shared = ours.filter((k) => places.includes(PLACE_OF[k]));
     const free = ours.filter((k) => !shared.includes(k));
 
-    if (free.includes('big')) push('entrance', all('entrance')); // 招牌燈、樓梯燈跟著大會場
+    if (free.includes('big')) push('entrance', all('entrance')); // 前庭燈跟著大會場
     venues.forEach((key) => { if (free.includes(key)) push(key, all(key)); });
     sections.push({ key: 'doors', items: all('doors') }); // 安全門一律檢查
+    // 小房間：只列我們用過、且沒人續用的房間
+    push('rooms', ROOM_KEYS.map((k, i) => (free.includes(k) ? i : -1)).filter((i) => i >= 0));
 
     // 廁所：留下來的單位有用大會場或小會場，就由他們負責，不列；只用小房間（或還沒勾場地）才列
     const othersUseVenue = places.some((p) => p === '大會場' || p === '小會場');
@@ -335,6 +349,7 @@ function plan() {
     if (free.includes('big')) power.push(2);
     if (free.includes('small')) power.push(3);
     power.push(4);
+    if (free.includes('small')) power.push(5); // 浸池電熱器跟著小會場
     push('power', power.filter((i) => all('power').includes(i)));
     handover = true;
   }
@@ -654,6 +669,7 @@ function findAllMissing() {
   const add = (el, msg) => { if (el) list.push({ el, msg }); };
   if (!units().length) add($('unitSeg'), '尚未選擇');
   if (units().includes('other') && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
+  if (radio('purpose') === 'other' && !$('purposeOther').value.trim()) add($('purposeOther'), '尚未填寫');
   if (!$('date').value) add($('date'), '尚未選擇');
   if (!$('timeStart').value || !$('timeEnd').value) add(document.querySelector('.time-row'), '尚未選擇');
   else if ($('timeEnd').value <= $('timeStart').value) add(document.querySelector('.time-row'), '結束時間要晚於開始時間');
@@ -715,7 +731,7 @@ function markErrors(list) {
 function buildText() {
   const p = plan();
   const unit = unitText();
-  const purpose = PURPOSES[radio('purpose')] || PURPOSES.default;
+  const purpose = radio('purpose') === 'other' ? ($('purposeOther').value.trim() || '○○') : PURPOSES[radio('purpose')] || PURPOSES.default;
   const [y, m, d] = $('date').value.split('-').map(Number);
   const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
   const time = `${m}/${d}（${wd}）${$('timeStart').value}–${$('timeEnd').value}`;
@@ -827,7 +843,7 @@ function saveState() {
       savedAt: Date.now(),
       units: units(), unitOther: $('unitOther').value,
       cleanAreas, cleanStatus, lastPreset,
-      purpose: radio('purpose'),
+      purpose: radio('purpose'), purposeOther: $('purposeOther').value,
       date: $('date').value, timeStart: $('timeStart').value, timeEnd: $('timeEnd').value,
       spaces: spaces(), last: radio('last'), roomAc: radio('roomAc'),
       others,
@@ -849,6 +865,7 @@ function loadState() {
     localStorage.removeItem('checkout-state-v5');
     localStorage.removeItem('checkout-state-v6');
     localStorage.removeItem('checkout-state-v7');
+    localStorage.removeItem('checkout-state-v8');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
@@ -861,7 +878,8 @@ function loadState() {
   if (Array.isArray(s.lastPreset)) lastPreset = s.lastPreset;
   if (s.cleanStatus && typeof s.cleanStatus === 'object') Object.assign(cleanStatus, s.cleanStatus);
   // 使用事由「其他」會跳出提醒、不能選
-  setRadio('purpose', PURPOSES[s.purpose] ? s.purpose : 'default');
+  setRadio('purpose', PURPOSES[s.purpose] || s.purpose === 'other' ? s.purpose : 'default');
+  if (typeof s.purposeOther === 'string') $('purposeOther').value = s.purposeOther;
   lastPurpose = radio('purpose');
   if (s.date) $('date').value = s.date;
   if (s.timeStart) $('timeStart').value = s.timeStart;
@@ -885,7 +903,7 @@ function resetForm() {
   checked.clear();
   others = [newOther()];
   try { localStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
-  setUnits(['both']); $('unitOther').value = '';
+  setUnits(['both']); $('unitOther').value = ''; $('purposeOther').value = '';
   cleanAreas = [];
   lastPreset = [];
   Object.keys(cleanStatus).forEach((k) => delete cleanStatus[k]);
@@ -905,13 +923,25 @@ function resetForm() {
 /* ---------- 互動 ---------- */
 
 /* 選主日晨興：時間改 08:00–09:00、使用空間選小會場；改回其他事由時，時間還原成晚上 */
+let otherTimes = ['', '']; // 選「其他」時自動帶入的時間（沒改過就可以換回其他事由的預設）
 const PURPOSE_TIMES = { default: ['20:00', '21:30'], morning: ['08:00', '09:00'], bread: ['09:30', '13:00'] };
 
 /* 換事由時：時間若還是某個事由的預設值，就換成新事由的預設；晨興預選小會場、擘餅預選兩個都用 */
 function applyPurposeDefaults(value, prev) {
   const [s0, e0] = [$('timeStart').value, $('timeEnd').value];
-  const untouched = Object.values(PURPOSE_TIMES).some(([a, b]) => a === s0 && b === e0);
+  const untouched = [...Object.values(PURPOSE_TIMES), otherTimes].some(([a, b]) => a === s0 && b === e0);
   if (untouched && PURPOSE_TIMES[value]) [$('timeStart').value, $('timeEnd').value] = PURPOSE_TIMES[value];
+  if (value === 'other') {
+    // 結束：現在往前最近的整點或半點；開始：再往前 2 小時
+    const now = new Date();
+    const end = now.getHours() * 60 + (now.getMinutes() >= 30 ? 30 : 0);
+    const start = Math.max(0, end - 120);
+    const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+    otherTimes = [hm(start), hm(end)];
+    [$('timeStart').value, $('timeEnd').value] = otherTimes;
+    $('purposeOther').hidden = false;
+    $('purposeOther').focus();
+  }
   if (value === 'morning') setSpaces(['small']);
   if (value === 'bread') {
     setSpaces(['big', 'small']);
@@ -955,6 +985,7 @@ function showMissing() {
 
 function syncOtherInputs() {
   $('unitOther').hidden = !units().includes('other');
+  $('purposeOther').hidden = radio('purpose') !== 'other';
 }
 
 async function copyText(text) {
@@ -976,37 +1007,10 @@ async function copyText(text) {
   }
 }
 
-/* ---------- 使用事由點「其他」：跳出提醒，關閉後回到原本的選擇 ---------- */
-
 let lastPurpose = 'default';
-let noticeReturnFocus = null;
-
-function openNotice() {
-  noticeReturnFocus = document.activeElement;
-  $('notice').hidden = false;
-  document.body.classList.add('no-scroll');
-  $('noticeClose').focus();
-}
-
-function closeNotice() {
-  $('notice').hidden = true;
-  document.body.classList.remove('no-scroll');
-  const back = document.querySelector(`input[name="purpose"][value="${lastPurpose}"]`);
-  (back || noticeReturnFocus || document.body).focus?.();
-}
-
-document.querySelectorAll('#notice [data-close-notice]').forEach((el) => el.addEventListener('click', closeNotice));
-document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape' && !$('notice').hidden) closeNotice();
-});
 
 document.addEventListener('change', (e) => {
   const t = e.target;
-  if (t.name === 'purpose' && t.value === 'other') {
-    setRadio('purpose', lastPurpose); // 「其他」選不起來，內容沒有改變
-    openNotice();
-    return;
-  }
   const prevPurpose = lastPurpose;
   if (t.name === 'purpose') lastPurpose = t.value;
   doneAt = null; // 內容改了，完成時間重新記錄
@@ -1050,7 +1054,7 @@ document.addEventListener('change', (e) => {
     if (t.name === 'purpose') renderChecklist(); else update();
     return;
   }
-  if (t.name === 'space' || t.name === 'last' || t.name === 'roomAc') {
+  if (t.name === 'space' || t.name === 'last' || t.name === 'roomAc' || t.id === 'timeEnd') {
     renderChecklist();
     return;
   }

@@ -45,6 +45,7 @@
           <label><input type="radio" name="purpose" value="bread" /><span>主日擘餅聚會</span></label>
           <label><input type="radio" name="purpose" value="other" /><span>其他</span></label>
         </div>
+        <input type="text" id="purposeOther" class="other-input" placeholder="請填寫使用事由" maxlength="20" hidden />
       </div>
 
       <div class="field">
@@ -69,6 +70,9 @@
         <label><input type="checkbox" name="space" value="big" /><span>大會場</span></label>
         <label><input type="checkbox" name="space" value="small" /><span>小會場</span></label>
         <label><input type="checkbox" name="space" value="r12" /><span>101.102室</span></label>
+        <label><input type="checkbox" name="space" value="r103" /><span>103室</span></label>
+        <label><input type="checkbox" name="space" value="r104" /><span>104室</span></label>
+        <label><input type="checkbox" name="space" value="r105" /><span>105室</span></label>
       </div>
     </section>
 
@@ -134,18 +138,9 @@
     </div>
   </div>
 
-  <div id="notice" class="sheet notice" hidden>
-    <div class="sheet-backdrop" data-close-notice></div>
-    <div class="sheet-panel notice-panel" role="dialog" aria-modal="true" aria-labelledby="noticeText">
-      <p id="noticeText" class="notice-text">此表單供禱告聚會、主日晨興、主日擘餅聚會使用；如有其他用途，請使用紙本場地整理會場驗收單</p>
-      <img class="notice-img" src="images/paper-form.png" width="1240" height="1754" alt="紙本場地整理會場驗收單" loading="lazy" />
-      <button type="button" id="noticeClose" class="primary" data-close-notice>關閉</button>
-    </div>
-  </div>
-
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot">v1.8.0</footer>
+  <footer class="foot">v1.9.0</footer>
 
   <script src="app.js"></script>
 </body>
