@@ -586,6 +586,7 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 .other-entry { border-color: var(--line); }
 .other-entry .remove { background: #fffdf8; border-color: var(--line); }
 .toast { background: rgba(36, 73, 61, 0.94); }
-#groupBlock .seg span { font-size: 15px; padding: 8px 2px; white-space: nowrap; letter-spacing: -0.02em; }
+#unitSeg .student-opt span { font-size: 15px; padding: 8px 2px; white-space: nowrap; letter-spacing: -0.02em; }
 
 .text .hint { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
+.shared-note { margin: 0 4px 12px; font-size: 14px; color: var(--muted); }

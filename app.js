@@ -2,10 +2,17 @@
 
 const TITLE = '【第33.58.93.94聚會所使用後離場檢查】';
 const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主日擘餅聚會' };
-const UNIT_LABELS = { student: '文二學生專項', 33: '33會所', 58: '58會所', 93: '93會所', 94: '94會所' };
-const UNIT_ORDER = ['student', '33', '58', '93', '94', 'other'];
-const GROUPS = { college: '大專', youth: '青少年', both: '大專及青少年' };
-const STATE_KEY = 'checkout-state-v7'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+// 暫時只給學生專項使用；要恢復四個會所時改成 false
+const ONLY_STUDENT = true;
+
+const STUDENT = ['college', 'youth', 'both']; // 學生專項三個選項（單選）
+const UNIT_LABELS = {
+  college: '文二學生專項（大專）', youth: '文二學生專項（青少年）', both: '文二學生專項（大專及青少年）',
+  33: '33會所', 58: '58會所', 93: '93會所', 94: '94會所',
+};
+const UNIT_ORDER = [...STUDENT, '33', '58', '93', '94', 'other'];
+const SPACE_NAMES = { big: '大會場', small: '小會場', r12: '101.102室' };
+const STATE_KEY = 'checkout-state-v8'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
@@ -39,6 +46,14 @@ const SECTIONS = {
       '小會場外通往一樓的門：關好',
     ],
   },
+  r12: {
+    title: '101.102室',
+    items: [
+      '電燈：關閉',
+      '水冷式落地箱型機：關閉',
+      '分離式冷氣：關閉',
+    ],
+  },
   doors: {
     title: '安全門',
     items: [
@@ -47,8 +62,8 @@ const SECTIONS = {
     ], // 門禁：不論使用哪個會場、是否最後離開都要檢查
   },
   rooms: {
-    title: '小房間',
-    items: ['所有小房間空調及電燈：關閉'],
+    title: '其他小房間',
+    items: ['103、104、105室空調及電燈：關閉'],
   },
   toilet: {
     title: '廁所',
@@ -117,7 +132,7 @@ const CLEAN = {
   trash: { title: '垃圾清運', items: ['垃圾：已拿到垃圾場倒'] },
 };
 const CLEAN_ORDER = Object.keys(CLEAN);
-// 選了學生專項分組時，預先勾選的區域（可再取消或補勾）
+// 學生專項選大專／青少年／大專及青少年時，預先勾選的區域（可再取消或補勾）
 const AREA_PRESETS = {
   college: ['small', 'rooms'],
   youth: ['big', 'behind'],
@@ -236,16 +251,29 @@ function setUnits(list) {
   document.querySelectorAll('input[name="unit"]').forEach((el) => { el.checked = list.includes(el.value); });
 }
 
-/* 使用單位文字：可複選；擘餅聚會時學生專項加上分組 */
+/* 學生專項選了哪一組（大專／青少年／大專及青少年），沒選回傳 null */
+function studentGroup() {
+  return STUDENT.find((v) => units().includes(v)) || null;
+}
+
+/* 使用單位文字 */
 function unitText() {
   const out = [];
   for (const v of UNIT_ORDER) {
     if (!units().includes(v)) continue;
     if (v === 'other') out.push($('unitOther').value.trim() || '○○');
-    else if (v === 'student' && isBread() && radio('group')) out.push(`${UNIT_LABELS.student}（${GROUPS[radio('group')]}）`);
     else out.push(UNIT_LABELS[v]);
   }
   return out.join('、') || '○○';
+}
+
+/* 使用空間（可複選） */
+function spaces() {
+  return ['big', 'small', 'r12'].filter((v) => document.querySelector(`input[name="space"][value="${v}"]`).checked);
+}
+
+function setSpaces(list) {
+  document.querySelectorAll('input[name="space"]').forEach((el) => { el.checked = list.includes(el.value); });
 }
 
 function ourUnit() {
@@ -265,30 +293,32 @@ function itemsFor(key) {
 /* ---------- 依目前選擇決定要檢查哪些區塊 ---------- */
 
 function plan() {
-  const space = radio('space');
+  const ours = spaces();
   const last = radio('last');
-  if (!space || !last) return null;
+  if (!ours.length || !last) return null;
 
   // 每個區塊：{ key, items: [索引...] }
   const sections = [];
   const morning = radio('purpose') === 'morning';
   const all = itemsFor;
-  const venues = morning ? ['small', 'big'] : ['big', 'small']; // 晨興主要用小會場，排前面
+  const venues = morning ? ['small', 'big', 'r12'] : ['big', 'small', 'r12']; // 晨興主要用小會場，排前面
   const push = (key, items) => { if (items.length) sections.push({ key, items }); };
   let handover = null;
   let onlyRooms = false;
+  let shared = [];
 
   if (last === 'yes') {
     ['entrance', ...venues, 'doors', 'rooms', 'toilet', 'water', 'power'].forEach((key) => push(key, all(key)));
   } else {
-    if (space === 'big' || space === 'both') push('entrance', all('entrance')); // 招牌燈、樓梯燈跟著大會場
-    venues.forEach((key) => {
-      if (space === key || space === 'both') push(key, all(key));
-    });
-    sections.push({ key: 'doors', items: all('doors') }); // 安全門一律檢查
-
     const list = filledOthers();
     const places = list.flatMap((o) => o.places);
+    // 我們用過、但還有單位在用的會場：整區不列（含麥克風、抽排風），由最後離開的人檢查
+    shared = ours.filter((k) => places.includes(SPACE_NAMES[k]));
+    const free = ours.filter((k) => !shared.includes(k));
+
+    if (free.includes('big')) push('entrance', all('entrance')); // 招牌燈、樓梯燈跟著大會場
+    venues.forEach((key) => { if (free.includes(key)) push(key, all(key)); });
+    sections.push({ key: 'doors', items: all('doors') }); // 安全門一律檢查
 
     // 廁所：留下來的單位有用大會場或小會場，就由他們負責，不列；只用小房間（或還沒勾場地）才列
     const othersUseVenue = places.some((p) => p === '大會場' || p === '小會場');
@@ -302,14 +332,14 @@ function plan() {
       power.push(...(radio('roomAc') === 'no' ? [0, 1] : [0]));
     }
     // 抽排風：我們用過、且沒有其他單位還在用的會場才關；其他抽排風一律列（無人使用區域已關閉）
-    if ((space === 'big' || space === 'both') && !places.includes('大會場')) power.push(2);
-    if ((space === 'small' || space === 'both') && !places.includes('小會場')) power.push(3);
+    if (free.includes('big')) power.push(2);
+    if (free.includes('small')) power.push(3);
     power.push(4);
     push('power', power.filter((i) => all('power').includes(i)));
     handover = true;
   }
 
-  return { space, last, sections, handover, onlyRooms };
+  return { spaces: ours, last, sections, handover, onlyRooms, shared };
 }
 
 /* ---------- 還在使用的單位（可多筆） ---------- */
@@ -382,6 +412,14 @@ function renderChecklist() {
     pt.className = 'part-title';
     pt.textContent = '水電門禁';
     box.appendChild(pt);
+  }
+
+  // 勾選畫面說明：還有單位在用的會場不列（LINE 文字與圖片不放）
+  if (p.shared.length) {
+    const note = document.createElement('p');
+    note.className = 'shared-note';
+    note.textContent = `${p.shared.map((k) => SPACE_NAMES[k]).join('、')}仍有單位使用，不需檢查`;
+    box.appendChild(note);
   }
 
   p.sections.forEach((s, n) => {
@@ -577,12 +615,11 @@ function findAllMissing() {
   const add = (el, msg) => { if (el) list.push({ el, msg }); };
   if (!units().length) add($('unitSeg'), '尚未選擇');
   if (units().includes('other') && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
-  if (isBread() && units().includes('student') && !radio('group')) add($('groupBlock').querySelector('.seg'), '尚未選擇');
   if (!$('date').value) add($('date'), '尚未選擇');
   if (!$('timeStart').value || !$('timeEnd').value) add(document.querySelector('.time-row'), '尚未選擇');
   else if ($('timeEnd').value <= $('timeStart').value) add(document.querySelector('.time-row'), '結束時間要晚於開始時間');
   if (!$('leader').value.trim()) add($('leader'), '尚未填寫');
-  if (!radio('space')) add(document.querySelector('.seg3'), '尚未選擇');
+  if (!spaces().length) add(document.querySelector('.seg3'), '尚未選擇');
   if (!radio('last')) add(document.querySelector('input[name="last"]').closest('.seg'), '尚未選擇');
   if (radio('last') === 'no') {
     const entries = document.querySelectorAll('.other-entry');
@@ -643,7 +680,7 @@ function buildText() {
   const [y, m, d] = $('date').value.split('-').map(Number);
   const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
   const time = `${m}/${d}（${wd}）${$('timeStart').value}–${$('timeEnd').value}`;
-  const space = { big: '大會場', small: '小會場', both: '大會場、小會場' }[p.space];
+  const space = p.spaces.map((k) => SPACE_NAMES[k]).join('、');
 
   const lines = [
     TITLE,
@@ -710,7 +747,7 @@ function update() {
   }
 
   const prog = $('progress');
-  if (!radio('space')) {
+  if (!spaces().length) {
     prog.textContent = '請先選擇使用空間';
   } else if (!radio('last')) {
     prog.textContent = '請選擇我們是不是最後離開者';
@@ -737,11 +774,11 @@ function saveState() {
   try {
     const state = {
       savedAt: Date.now(),
-      units: units(), unitOther: $('unitOther').value, group: radio('group'),
+      units: units(), unitOther: $('unitOther').value,
       cleanAreas, cleanStatus, lastPreset,
       purpose: radio('purpose'),
       date: $('date').value, timeStart: $('timeStart').value, timeEnd: $('timeEnd').value,
-      space: radio('space'), last: radio('last'), roomAc: radio('roomAc'),
+      spaces: spaces(), last: radio('last'), roomAc: radio('roomAc'),
       others,
       checked: [...checked],
       doneAt: doneAt ? doneAt.getTime() : null,
@@ -760,14 +797,15 @@ function loadState() {
     localStorage.removeItem('checkout-state-v4');
     localStorage.removeItem('checkout-state-v5');
     localStorage.removeItem('checkout-state-v6');
+    localStorage.removeItem('checkout-state-v7');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) { s = null; }
   if (!s || Date.now() - s.savedAt > STATE_MAX_AGE) return;
-  if (Array.isArray(s.units)) setUnits(s.units);
+  if (Array.isArray(s.units)) setUnits(s.units.filter((v) => UNIT_ORDER.includes(v) && (!ONLY_STUDENT || STUDENT.includes(v))));
+  if (!units().length) setUnits(['both']);
   $('unitOther').value = s.unitOther || '';
-  if (s.group) setRadio('group', s.group);
   if (Array.isArray(s.cleanAreas)) cleanAreas = s.cleanAreas.filter((k) => CLEAN[k]);
   if (Array.isArray(s.lastPreset)) lastPreset = s.lastPreset;
   if (s.cleanStatus && typeof s.cleanStatus === 'object') Object.assign(cleanStatus, s.cleanStatus);
@@ -777,7 +815,7 @@ function loadState() {
   if (s.date) $('date').value = s.date;
   if (s.timeStart) $('timeStart').value = s.timeStart;
   if (s.timeEnd) $('timeEnd').value = s.timeEnd;
-  if (s.space) setRadio('space', s.space);
+  if (Array.isArray(s.spaces)) setSpaces(s.spaces);
   if (s.last) setRadio('last', s.last);
   if (s.roomAc) setRadio('roomAc', s.roomAc);
   if (Array.isArray(s.others) && s.others.length) {
@@ -796,7 +834,7 @@ function resetForm() {
   checked.clear();
   others = [newOther()];
   try { localStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
-  setUnits(['student']); $('unitOther').value = '';
+  setUnits(['both']); $('unitOther').value = '';
   cleanAreas = [];
   lastPreset = [];
   Object.keys(cleanStatus).forEach((k) => delete cleanStatus[k]);
@@ -805,7 +843,8 @@ function resetForm() {
   $('date').value = todayStr();
   $('timeStart').value = '20:00';
   $('timeEnd').value = '21:30';
-  document.querySelectorAll('input[name="space"], input[name="last"], input[name="roomAc"], input[name="group"]').forEach((el) => { el.checked = false; });
+  setSpaces([]);
+  document.querySelectorAll('input[name="last"], input[name="roomAc"]').forEach((el) => { el.checked = false; });
   syncOtherInputs();
   renderOthers();
   renderChecklist();
@@ -822,16 +861,14 @@ function applyPurposeDefaults(value, prev) {
   const [s0, e0] = [$('timeStart').value, $('timeEnd').value];
   const untouched = Object.values(PURPOSE_TIMES).some(([a, b]) => a === s0 && b === e0);
   if (untouched && PURPOSE_TIMES[value]) [$('timeStart').value, $('timeEnd').value] = PURPOSE_TIMES[value];
-  if (value === 'morning') setRadio('space', 'small');
+  if (value === 'morning') setSpaces(['small']);
   if (value === 'bread') {
-    setRadio('space', 'both');
-    if (units().length === 1 && units()[0] === 'student' && prev !== 'bread') setUnits([]); // 擘餅聚會不預設單位
-  } else if (prev === 'bread' && !units().length) {
-    setUnits(['student']);
+    setSpaces(['big', 'small']);
+    if (prev !== 'bread' && !cleanAreas.length && studentGroup()) applyGroupPreset(studentGroup());
   }
 }
 
-/* 學生專項分組：預選常用區域（換分組時先取消上一次預選的） */
+/* 學生專項選組：預選常用整潔區域（換組時先取消上一次預選的） */
 function applyGroupPreset(group) {
   cleanAreas = cleanAreas.filter((k) => !lastPreset.includes(k));
   const add = AREA_PRESETS[group] || [];
@@ -862,7 +899,6 @@ function showMissing() {
 
 function syncOtherInputs() {
   $('unitOther').hidden = !units().includes('other');
-  $('groupBlock').hidden = !(isBread() && units().includes('student'));
 }
 
 async function copyText(text) {
@@ -930,13 +966,6 @@ document.addEventListener('change', (e) => {
     update();
     return;
   }
-  if (t.name === 'group') {
-    applyGroupPreset(t.value);
-    renderHandover();
-    renderClean();
-    update();
-    return;
-  }
   if (t.matches('input[type="checkbox"][data-id]')) {
     if (t.checked) checked.add(t.dataset.id); else checked.delete(t.dataset.id);
     update();
@@ -952,6 +981,12 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (t.name === 'purpose') applyPurposeDefaults(t.value, prevPurpose);
+  if (t.name === 'unit' && STUDENT.includes(t.value)) {
+    // 學生專項三選一；擘餅聚會時預選整潔區域
+    if (t.checked) STUDENT.forEach((v) => { if (v !== t.value) document.querySelector(`input[name="unit"][value="${v}"]`).checked = false; });
+    if (isBread()) applyGroupPreset(t.checked ? t.value : null);
+    renderClean();
+  }
   if (t.name === 'unit' || t.name === 'purpose') {
     syncOtherInputs();
     renderHandover();
@@ -1379,6 +1414,12 @@ $('resetBtn').addEventListener('click', () => {
 
 /* ---------- 啟動 ---------- */
 
+// 只給學生專項使用時，隱藏四個會所與「其他」
+if (ONLY_STUDENT) {
+  document.querySelectorAll('#unitSeg .church-opt').forEach((el) => el.remove());
+} else {
+  $('unitLabel').textContent = '使用單位（可複選）';
+}
 buildAreaChips();
 loadState();
 syncOtherInputs();

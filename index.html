@@ -22,22 +22,16 @@
       <h2>基本資料</h2>
 
       <div class="field">
-        <span class="label">使用單位（可複選）</span>
+        <span class="label" id="unitLabel">使用單位</span>
         <div class="seg cols3" id="unitSeg">
-          <label class="wide"><input type="checkbox" name="unit" value="student" checked /><span>文二學生專項</span></label>
-          <label><input type="checkbox" name="unit" value="33" /><span>33會所</span></label>
-          <label><input type="checkbox" name="unit" value="58" /><span>58會所</span></label>
-          <label><input type="checkbox" name="unit" value="93" /><span>93會所</span></label>
-          <label><input type="checkbox" name="unit" value="94" /><span>94會所</span></label>
-          <label><input type="checkbox" name="unit" value="other" /><span>其他</span></label>
-        </div>
-        <div id="groupBlock" class="sub" hidden>
-          <span class="label">學生專項分組</span>
-          <div class="seg cols3" role="radiogroup">
-            <label><input type="radio" name="group" value="college" /><span>大專</span></label>
-            <label><input type="radio" name="group" value="youth" /><span>青少年</span></label>
-            <label><input type="radio" name="group" value="both" /><span>大專及青少年</span></label>
-          </div>
+          <label class="student-opt"><input type="checkbox" name="unit" value="college" /><span>大專</span></label>
+          <label class="student-opt"><input type="checkbox" name="unit" value="youth" /><span>青少年</span></label>
+          <label class="student-opt"><input type="checkbox" name="unit" value="both" checked /><span>大專及青少年</span></label>
+          <label class="church-opt"><input type="checkbox" name="unit" value="33" /><span>33會所</span></label>
+          <label class="church-opt"><input type="checkbox" name="unit" value="58" /><span>58會所</span></label>
+          <label class="church-opt"><input type="checkbox" name="unit" value="93" /><span>93會所</span></label>
+          <label class="church-opt"><input type="checkbox" name="unit" value="94" /><span>94會所</span></label>
+          <label class="church-opt"><input type="checkbox" name="unit" value="other" /><span>其他</span></label>
         </div>
         <input type="text" id="unitOther" class="other-input" placeholder="請輸入使用單位" hidden />
       </div>
@@ -69,11 +63,11 @@
     </section>
 
     <section class="card">
-      <h2>使用空間</h2>
-      <div class="seg seg3" role="radiogroup">
-        <label><input type="radio" name="space" value="big" /><span>大會場</span></label>
-        <label><input type="radio" name="space" value="small" /><span>小會場</span></label>
-        <label><input type="radio" name="space" value="both" /><span>兩個都用</span></label>
+      <h2>使用空間（可複選）</h2>
+      <div class="seg seg3">
+        <label><input type="checkbox" name="space" value="big" /><span>大會場</span></label>
+        <label><input type="checkbox" name="space" value="small" /><span>小會場</span></label>
+        <label><input type="checkbox" name="space" value="r12" /><span>101.102室</span></label>
       </div>
     </section>
 
@@ -151,7 +145,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot">v1.6.0</footer>
+  <footer class="foot">v1.7.0</footer>
 
   <script src="app.js"></script>
 </body>
