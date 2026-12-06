@@ -3,7 +3,7 @@
 const TITLE = '【第33.58.93.94聚會所使用後離場檢查】';
 const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主日擘餅聚會' }; // 其他：填空
 // 暫時只給學生專項使用；要恢復四個會所時改成 false
-const ONLY_STUDENT = true;
+const ONLY_STUDENT = false;
 
 const STUDENT = ['college', 'youth', 'both']; // 學生專項三個選項（單選）
 const UNIT_LABELS = {
