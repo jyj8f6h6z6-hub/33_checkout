@@ -621,3 +621,26 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 /* 讓「整潔」標題碰到「水電門禁」標題時才把它推上去 */
 #checklist { display: flow-root; }
 #cleanPart > .part-title { margin-top: 0; }
+
+/* v1.10.0：看圖 */
+.check .photo-btn {
+  flex: none;
+  margin-left: 8px;
+  padding: 4px 10px;
+  font-size: 13px;
+  min-height: 0;
+  border: 1px solid var(--line);
+  background: #fffdf8;
+  color: var(--green);
+  border-radius: 999px;
+}
+.section-title .hint.inline { display: inline; margin-left: 8px; font-size: 13px; font-weight: 400; color: var(--muted); }
+.viewer { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; }
+.viewer[hidden] { display: none; }
+.viewer-backdrop { position: absolute; inset: 0; background: rgba(20, 24, 20, 0.82); }
+.viewer-panel { position: relative; margin: 0; padding: 12px; width: min(560px, 96vw); max-height: 94vh; display: flex; flex-direction: column; gap: 8px; }
+.viewer-panel img { width: 100%; max-height: 72vh; object-fit: contain; border-radius: 12px; background: #000; }
+.viewer-panel figcaption { color: #fff; font-size: 15px; text-align: center; }
+.viewer-bar { display: flex; gap: 8px; }
+.viewer-bar button { flex: 1; }
+.viewer-bar button.ghost { background: rgba(255, 255, 255, 0.92); }

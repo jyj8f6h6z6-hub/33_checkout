@@ -17,7 +17,7 @@ const SPACE_NAMES = { big: '大會場', small: '小會場', r12: '101.102室', r
 // 和「還在使用的單位」場地選項對應的名稱
 const PLACE_OF = { big: '大會場', small: '小會場', r12: '101.102室', r103: '103室', r104: '104室', r105: '105室' };
 const ROOM_KEYS = ['r103', 'r104', 'r105']; // 對應 SECTIONS.rooms 的項目順序
-const STATE_KEY = 'checkout-state-v9'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+const STATE_KEY = 'checkout-state-v10'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
@@ -46,6 +46,7 @@ const SECTIONS = {
     title: '小會場',
     items: [
       '電燈：關閉',
+      '浸池電熱器：關閉', // 開關和小會場電燈在同一個電盤
       '水冷式落地箱型機：關閉',
       '麥克風W3、W4：放在電器室防潮箱內',
       '小會場門：關好',
@@ -63,7 +64,7 @@ const SECTIONS = {
   doors: {
     title: '安全門',
     items: [
-      '黑板後方安全門：關好並上鎖',
+      '大會場黑板後方安全門：關好並上鎖',
       '小會場安全門：關好並上鎖',
     ], // 門禁：不論使用哪個會場、是否最後離開都要檢查
   },
@@ -95,13 +96,42 @@ const SECTIONS = {
       '大會場抽排風開關：關閉',
       '小會場抽排風開關：關閉',
       '其他抽排風開關：全部關閉', // 非最後離開時狀態改為「無人使用區域已關閉」
-      '浸池電熱器：關閉', // 開關和小會場電燈在同一個電盤，跟著小會場檢查
     ],
   },
 };
 
 // 勾選畫面上的灰色小字（LINE 文字與圖片不放）
-const HINTS = { 'power-4': '男女廁、電器室、中廊、101、102、103、105、106' };
+const HINTS = {
+  'power-4': '男女廁、電器室、中廊、101、102、103、105、106',
+  'doors-1': '104室前',
+  'small-5': '101.102室內的白色鐵網門',
+};
+const CLEAN_HINTS = { corridor: '左、右兩條連通道' };
+
+// 勾選畫面的「看圖」照片（images/check/；LINE 文字與圖片不放）
+const PHOTO = {
+  frontTimer: { src: 'images/check/front-timer.jpg', cap: 'B1前庭電箱（定時器）' },
+  frontSwitch: { src: 'images/check/front-switch.jpg', cap: 'B1前庭牆上開關盒' },
+  doorBig: { src: 'images/check/door-big.jpg', cap: '大會場黑板後方安全門' },
+  doorR12: { src: 'images/check/door-r12.jpg', cap: '101.102室內的白色鐵網門' },
+  panelSmall: { src: 'images/check/panel-small.jpg', cap: '小會場電盤：熱水器（浸池電熱器）、小會場電燈①②' },
+  water: { src: 'images/check/water-switch.jpg', cap: '飲水機上方牆上的開關' },
+  panelFan: { src: 'images/check/panel-fan.jpg', cap: '抽排風對照表與開關' },
+};
+const PHOTOS = {
+  'entrance-0': ['frontTimer', 'frontSwitch'],
+  'entrance-1': ['frontTimer', 'frontSwitch'],
+  'entrance-2': ['frontTimer', 'frontSwitch'],
+  'doors-0': ['doorBig'],
+  'small-0': ['panelSmall'],
+  'small-1': ['panelSmall'],
+  'small-5': ['doorR12'],
+  'water-0': ['water'],
+  'power-1': ['panelFan'],
+  'power-2': ['panelFan'],
+  'power-3': ['panelFan'],
+  'power-4': ['panelFan'],
+};
 
 // 項目文字（設備：狀態）；其他抽排風開關在非最後離開時狀態不同
 function itemText(key, i) {
@@ -112,8 +142,8 @@ function itemText(key, i) {
 // 主日晨興（早上 8–9 點）只列用得到的項目（數字為上方 items 的順序，從 0 起算）
 const MORNING_ITEMS = {
   big: [0, 1, 4, 5], // 不列麥克風
-  small: [0, 1, 3, 4], // 不列麥克風
-  power: [1, 2, 3, 4, 5], // 不列電器室機櫃電源
+  small: [0, 1, 2, 4, 5], // 不列麥克風
+  power: [1, 2, 3, 4], // 不列電器室機櫃電源
 };
 
 /* 第二部分：整潔（只在主日擘餅聚會出現；每項選「完成」或「未使用」） */
@@ -330,7 +360,8 @@ function plan() {
 
     if (free.includes('big')) push('entrance', all('entrance')); // 前庭燈跟著大會場
     venues.forEach((key) => { if (free.includes(key)) push(key, all(key)); });
-    sections.push({ key: 'doors', items: all('doors') }); // 安全門一律檢查
+    // 安全門跟著所屬會場：我們用過且沒人續用的會場才列（只用小房間不列）
+    push('doors', [free.includes('big') ? 0 : -1, free.includes('small') ? 1 : -1].filter((i) => i >= 0));
     // 小房間：只列我們用過、且沒人續用的房間
     push('rooms', ROOM_KEYS.map((k, i) => (free.includes(k) ? i : -1)).filter((i) => i >= 0));
 
@@ -349,7 +380,6 @@ function plan() {
     if (free.includes('big')) power.push(2);
     if (free.includes('small')) power.push(3);
     power.push(4);
-    if (free.includes('small')) power.push(5); // 浸池電熱器跟著小會場
     push('power', power.filter((i) => all('power').includes(i)));
     handover = true;
   }
@@ -472,6 +502,15 @@ function renderChecklist() {
       st.className = 'state';
       st.textContent = state || '';
       row.append(input, boxEl, text, st);
+      if (PHOTOS[id]) {
+        const pb = document.createElement('button');
+        pb.type = 'button';
+        pb.className = 'photo-btn';
+        pb.dataset.photos = id;
+        pb.textContent = '看圖';
+        pb.setAttribute('aria-label', `看${name}的照片`);
+        row.appendChild(pb);
+      }
       card.appendChild(row);
     });
     box.appendChild(card);
@@ -515,6 +554,42 @@ function syncAreaChips() {
 
 function selectedAreas() {
   return CLEAN_ORDER.filter((k) => cleanAreas.includes(k));
+}
+
+/* ---------- 看圖：照片檢視 ---------- */
+
+let viewerList = [];
+let viewerIdx = 0;
+let viewerBack = null;
+
+function showPhoto() {
+  const ph = PHOTO[viewerList[viewerIdx]];
+  $('viewerImg').src = ph.src;
+  $('viewerImg').alt = ph.cap;
+  $('viewerCap').textContent = viewerList.length > 1 ? `${ph.cap}（${viewerIdx + 1}/${viewerList.length}）` : ph.cap;
+  $('viewerPrev').hidden = $('viewerNext').hidden = viewerList.length < 2;
+}
+
+function openPhotos(list) {
+  if (!list.length) return;
+  viewerList = list;
+  viewerIdx = 0;
+  viewerBack = document.activeElement;
+  showPhoto();
+  $('viewer').hidden = false;
+  document.body.classList.add('no-scroll');
+  $('viewerClose').focus();
+}
+
+function closePhotos() {
+  $('viewer').hidden = true;
+  document.body.classList.remove('no-scroll');
+  viewerBack?.focus?.();
+}
+
+function stepPhoto(d) {
+  viewerIdx = (viewerIdx + d + viewerList.length) % viewerList.length;
+  showPhoto();
 }
 
 /* ---------- 大標題（水電門禁／整潔）：點一下收合、展開；捲動時固定在頂端 ---------- */
@@ -577,6 +652,12 @@ function renderClean() {
     head.className = 'section-title';
     const t = document.createElement('span');
     t.textContent = `${cn(n)}、${def.title}`;
+    if (CLEAN_HINTS[key]) {
+      const hint = document.createElement('small');
+      hint.className = 'hint inline';
+      hint.textContent = CLEAN_HINTS[key];
+      t.appendChild(hint);
+    }
     const count = document.createElement('span');
     count.className = 'count';
     head.append(t, count);
@@ -866,6 +947,7 @@ function loadState() {
     localStorage.removeItem('checkout-state-v6');
     localStorage.removeItem('checkout-state-v7');
     localStorage.removeItem('checkout-state-v8');
+    localStorage.removeItem('checkout-state-v9');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
@@ -1073,6 +1155,13 @@ document.addEventListener('input', (e) => {
 });
 
 document.addEventListener('click', (e) => {
+  const pb = e.target.closest('.photo-btn');
+  if (pb) {
+    e.preventDefault(); // 不要勾到旁邊的方框
+    e.stopPropagation();
+    openPhotos(PHOTOS[pb.dataset.photos] || []);
+    return;
+  }
   const partH = e.target.closest('.part-title[data-part]');
   if (partH) {
     togglePart(partH);
@@ -1485,6 +1574,17 @@ if (ONLY_STUDENT) {
 } else {
   $('unitLabel').textContent = '使用單位（可複選）';
 }
+// 看圖視窗
+$('viewerClose').addEventListener('click', closePhotos);
+$('viewerBackdrop').addEventListener('click', closePhotos);
+$('viewerPrev').addEventListener('click', () => stepPhoto(-1));
+$('viewerNext').addEventListener('click', () => stepPhoto(1));
+document.addEventListener('keydown', (e) => {
+  if ($('viewer').hidden) return;
+  if (e.key === 'Escape') closePhotos();
+  if (e.key === 'ArrowLeft') stepPhoto(-1);
+  if (e.key === 'ArrowRight') stepPhoto(1);
+});
 $('cleanPart').prepend(partTitle('clean', '整潔'));
 buildAreaChips();
 loadState();

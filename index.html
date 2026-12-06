@@ -138,9 +138,22 @@
     </div>
   </div>
 
+  <div id="viewer" class="viewer" hidden>
+    <div class="viewer-backdrop" id="viewerBackdrop"></div>
+    <figure class="viewer-panel" role="dialog" aria-modal="true" aria-labelledby="viewerCap">
+      <img id="viewerImg" alt="" />
+      <figcaption id="viewerCap"></figcaption>
+      <div class="viewer-bar">
+        <button type="button" id="viewerPrev" class="ghost">上一張</button>
+        <button type="button" id="viewerClose" class="primary">關閉</button>
+        <button type="button" id="viewerNext" class="ghost">下一張</button>
+      </div>
+    </figure>
+  </div>
+
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot">v1.9.0</footer>
+  <footer class="foot">v1.10.0</footer>
 
   <script src="app.js"></script>
 </body>

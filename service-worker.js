@@ -1,5 +1,5 @@
 // 離線快取：B1 收訊不好時也能開啟。改版時請更新 CACHE_VERSION。
-const CACHE_VERSION = 'v1.9.0';
+const CACHE_VERSION = 'v1.10.0';
 const CACHE = `checkout-${CACHE_VERSION}`;
 const CORE = [
   './',
@@ -10,6 +10,13 @@ const CORE = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
+  './images/check/front-timer.jpg',
+  './images/check/front-switch.jpg',
+  './images/check/door-big.jpg',
+  './images/check/door-r12.jpg',
+  './images/check/panel-small.jpg',
+  './images/check/water-switch.jpg',
+  './images/check/panel-fan.jpg',
 ];
 
 self.addEventListener('install', (event) => {
