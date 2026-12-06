@@ -27,7 +27,7 @@
         <div class="seg cols3" id="unitSeg">
           <label class="student-opt"><input type="checkbox" name="unit" value="college" /><span>大專</span></label>
           <label class="student-opt"><input type="checkbox" name="unit" value="youth" /><span>青少年</span></label>
-          <label class="student-opt"><input type="checkbox" name="unit" value="both" checked /><span>大專及青少年</span></label>
+          <label class="student-opt"><input type="checkbox" name="unit" value="both" /><span>大專及青少年</span></label>
           <label class="church-opt"><input type="checkbox" name="unit" value="33" /><span>33會所</span></label>
           <label class="church-opt"><input type="checkbox" name="unit" value="58" /><span>58會所</span></label>
           <label class="church-opt"><input type="checkbox" name="unit" value="93" /><span>93會所</span></label>
@@ -40,7 +40,7 @@
       <div class="field">
         <span class="label">使用事由</span>
         <div class="seg" role="radiogroup">
-          <label><input type="radio" name="purpose" value="default" checked /><span>禱告聚會</span></label>
+          <label><input type="radio" name="purpose" value="default" /><span>禱告聚會</span></label>
           <label><input type="radio" name="purpose" value="morning" /><span>主日晨興</span></label>
           <label><input type="radio" name="purpose" value="bread" /><span>主日擘餅聚會</span></label>
           <label><input type="radio" name="purpose" value="other" /><span>其他</span></label>
@@ -52,9 +52,9 @@
         <span class="label">使用時間</span>
         <input type="date" id="date" />
         <div class="time-row">
-          <input type="time" id="timeStart" value="20:00" />
+          <input type="time" id="timeStart" />
           <span>至</span>
-          <input type="time" id="timeEnd" value="21:30" />
+          <input type="time" id="timeEnd" />
         </div>
       </div>
 
@@ -153,7 +153,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot">v1.10.0</footer>
+  <footer class="foot" title="點一下載入最新版">v1.10.1</footer>
 
   <script src="app.js"></script>
 </body>

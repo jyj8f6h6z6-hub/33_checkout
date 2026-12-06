@@ -750,6 +750,7 @@ function findAllMissing() {
   const add = (el, msg) => { if (el) list.push({ el, msg }); };
   if (!units().length) add($('unitSeg'), '尚未選擇');
   if (units().includes('other') && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
+  if (!radio('purpose')) add(document.querySelector('input[name="purpose"]').closest('.seg'), '尚未選擇');
   if (radio('purpose') === 'other' && !$('purposeOther').value.trim()) add($('purposeOther'), '尚未填寫');
   if (!$('date').value) add($('date'), '尚未選擇');
   if (!$('timeStart').value || !$('timeEnd').value) add(document.querySelector('.time-row'), '尚未選擇');
@@ -954,13 +955,11 @@ function loadState() {
   try { s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) { s = null; }
   if (!s || Date.now() - s.savedAt > STATE_MAX_AGE) return;
   if (Array.isArray(s.units)) setUnits(s.units.filter((v) => UNIT_ORDER.includes(v) && (!ONLY_STUDENT || STUDENT.includes(v))));
-  if (!units().length) setUnits(['both']);
   $('unitOther').value = s.unitOther || '';
   if (Array.isArray(s.cleanAreas)) cleanAreas = s.cleanAreas.filter((k) => CLEAN[k]);
   if (Array.isArray(s.lastPreset)) lastPreset = s.lastPreset;
   if (s.cleanStatus && typeof s.cleanStatus === 'object') Object.assign(cleanStatus, s.cleanStatus);
-  // 使用事由「其他」會跳出提醒、不能選
-  setRadio('purpose', PURPOSES[s.purpose] || s.purpose === 'other' ? s.purpose : 'default');
+  if (PURPOSES[s.purpose] || s.purpose === 'other') setRadio('purpose', s.purpose);
   if (typeof s.purposeOther === 'string') $('purposeOther').value = s.purposeOther;
   lastPurpose = radio('purpose');
   if (s.date) $('date').value = s.date;
@@ -985,15 +984,15 @@ function resetForm() {
   checked.clear();
   others = [newOther()];
   try { localStorage.removeItem(STATE_KEY); } catch (e) { /* ignore */ }
-  setUnits(['both']); $('unitOther').value = ''; $('purposeOther').value = '';
+  setUnits([]); $('unitOther').value = ''; $('purposeOther').value = '';
   cleanAreas = [];
   lastPreset = [];
   Object.keys(cleanStatus).forEach((k) => delete cleanStatus[k]);
-  setRadio('purpose', 'default');
-  lastPurpose = 'default';
+  document.querySelectorAll('input[name="purpose"]').forEach((el) => { el.checked = false; });
+  lastPurpose = '';
   $('date').value = todayStr();
-  $('timeStart').value = '20:00';
-  $('timeEnd').value = '21:30';
+  $('timeStart').value = ''; // 選了使用事由才帶入時間
+  $('timeEnd').value = '';
   setSpaces([]);
   document.querySelectorAll('input[name="last"], input[name="roomAc"]').forEach((el) => { el.checked = false; });
   syncOtherInputs();
@@ -1011,7 +1010,7 @@ const PURPOSE_TIMES = { default: ['20:00', '21:30'], morning: ['08:00', '09:00']
 /* 換事由時：時間若還是某個事由的預設值，就換成新事由的預設；晨興預選小會場、擘餅預選兩個都用 */
 function applyPurposeDefaults(value, prev) {
   const [s0, e0] = [$('timeStart').value, $('timeEnd').value];
-  const untouched = [...Object.values(PURPOSE_TIMES), otherTimes].some(([a, b]) => a === s0 && b === e0);
+  const untouched = [...Object.values(PURPOSE_TIMES), otherTimes, ['', '']].some(([a, b]) => a === s0 && b === e0);
   if (untouched && PURPOSE_TIMES[value]) [$('timeStart').value, $('timeEnd').value] = PURPOSE_TIMES[value];
   if (value === 'other') {
     // 結束：現在往前最近的整點或半點；開始：再往前 2 小時
@@ -1089,7 +1088,7 @@ async function copyText(text) {
   }
 }
 
-let lastPurpose = 'default';
+let lastPurpose = '';
 
 document.addEventListener('change', (e) => {
   const t = e.target;
@@ -1603,6 +1602,21 @@ $('updateBar').addEventListener('click', () => {
   window.location.reload();
 });
 
+let swReg = null;
+
+/* 點頁尾版號：清掉手機裡存的舊檔案，重新載入最新版（萬一卡住時用） */
+async function forceUpdate() {
+  saveState();
+  toast('正在載入最新版…');
+  try {
+    if (swReg) await swReg.update();
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k.startsWith('checkout-')).map((k) => caches.delete(k)));
+  } catch (e) { /* ignore */ }
+  window.location.reload();
+}
+document.querySelector('.foot').addEventListener('click', forceUpdate);
+
 if ('serviceWorker' in navigator) {
   // 第一次安裝不提示；之前已有舊版在運作，換成新版時才提示
   const hadController = !!navigator.serviceWorker.controller;
@@ -1610,7 +1624,10 @@ if ('serviceWorker' in navigator) {
     if (hadController) showUpdateBar();
   });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('service-worker.js').then((reg) => {
+    // updateViaCache: 'none'：檢查新版時不用手機暫存的 service-worker.js（iPhone 主畫面 App 才會更新）
+    navigator.serviceWorker.register('service-worker.js', { updateViaCache: 'none' }).then((reg) => {
+      swReg = reg;
+      reg.update().catch(() => {});
       // iPhone 主畫面 App 從背景切回來時不會重新載入，所以切回來時主動檢查有沒有新版
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') reg.update().catch(() => {});

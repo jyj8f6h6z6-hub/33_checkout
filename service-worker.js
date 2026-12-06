@@ -1,5 +1,5 @@
 // 離線快取：B1 收訊不好時也能開啟。改版時請更新 CACHE_VERSION。
-const CACHE_VERSION = 'v1.10.0';
+const CACHE_VERSION = 'v1.10.1';
 const CACHE = `checkout-${CACHE_VERSION}`;
 const CORE = [
   './',
@@ -36,25 +36,29 @@ self.addEventListener('activate', (event) => {
   );
 });
 
-// 先用快取開啟（快），同時到網路抓新版存起來，下次開啟就是新版。
+// 先抓網路上的最新版（等最多 4 秒），抓到就存起來；沒網路或太慢才用手機裡存的版本（B1 收訊差也能開）。
+const NET_TIMEOUT = 4000;
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   event.respondWith(
     caches.open(CACHE).then(async (cache) => {
-      const cached = await cache.match(req, { ignoreSearch: true });
-      const network = fetch(req)
+      const network = fetch(req, { cache: 'no-cache' })
         .then((res) => {
           if (res && res.ok) cache.put(req, res.clone());
           return res;
         })
         .catch(() => null);
+      const timeout = new Promise((resolve) => setTimeout(() => resolve(null), NET_TIMEOUT));
+      const res = await Promise.race([network, timeout]);
+      if (res) return res;
+      const cached = await cache.match(req, { ignoreSearch: true });
       if (cached) {
-        event.waitUntil(network);
+        event.waitUntil(network); // 背景繼續抓，抓到就存起來
         return cached;
       }
-      const res = await network;
-      return res || cache.match('./index.html');
+      return (await network) || cache.match('./index.html');
     })
   );
 });

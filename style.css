@@ -644,3 +644,4 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 .viewer-bar { display: flex; gap: 8px; }
 .viewer-bar button { flex: 1; }
 .viewer-bar button.ghost { background: rgba(255, 255, 255, 0.92); }
+.foot { cursor: pointer; }
