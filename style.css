@@ -590,7 +590,14 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 
 .text .hint { display: block; font-size: 13px; font-weight: 400; color: var(--muted); margin-top: 2px; }
 .shared-note { margin: 0 4px 12px; font-size: 14px; color: var(--muted); }
-.unit-sub { display: block; margin: -2px 0 8px; font-size: 15px; font-weight: 700; color: var(--green); }
+.unit-sub { display: block; margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--green); }
+
+/* v1.10.2：使用單位分成「學生專項」與「會所」兩區 */
+.unit-group { border-radius: 14px; padding: 10px 10px 12px; }
+.unit-student { background: var(--green-soft); border: 1.5px solid #c9d6cb; }
+.unit-student .unit-sub::before { content: "🎓 "; }
+.unit-church { margin-top: 10px; border: 1.5px dashed var(--line); }
+.unit-church .unit-sub { color: var(--muted); }
 
 /* v1.8.0：大標題可收合，捲動時固定在頂端（只在所屬部分範圍內固定，下一個大標題會把它推上去） */
 .part-title[data-part] {

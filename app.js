@@ -1569,7 +1569,7 @@ $('resetBtn').addEventListener('click', () => {
 
 // 只給學生專項使用時，隱藏四個會所與「其他」
 if (ONLY_STUDENT) {
-  document.querySelectorAll('#unitSeg .church-opt').forEach((el) => el.remove());
+  document.querySelectorAll('#unitSeg .unit-church').forEach((el) => el.remove());
 } else {
   $('unitLabel').textContent = '使用單位（可複選）';
 }

@@ -23,16 +23,25 @@
 
       <div class="field">
         <span class="label" id="unitLabel">使用單位</span>
-        <span class="unit-sub">文山二大區學生專項</span>
-        <div class="seg cols3" id="unitSeg">
-          <label class="student-opt"><input type="checkbox" name="unit" value="college" /><span>大專</span></label>
-          <label class="student-opt"><input type="checkbox" name="unit" value="youth" /><span>青少年</span></label>
-          <label class="student-opt"><input type="checkbox" name="unit" value="both" /><span>大專及青少年</span></label>
-          <label class="church-opt"><input type="checkbox" name="unit" value="33" /><span>33會所</span></label>
-          <label class="church-opt"><input type="checkbox" name="unit" value="58" /><span>58會所</span></label>
-          <label class="church-opt"><input type="checkbox" name="unit" value="93" /><span>93會所</span></label>
-          <label class="church-opt"><input type="checkbox" name="unit" value="94" /><span>94會所</span></label>
-          <label class="church-opt"><input type="checkbox" name="unit" value="other" /><span>其他</span></label>
+        <div class="unit-groups" id="unitSeg">
+          <div class="unit-group unit-student">
+            <span class="unit-sub">文山二大區學生專項</span>
+            <div class="seg cols3">
+              <label class="student-opt"><input type="checkbox" name="unit" value="college" /><span>大專</span></label>
+              <label class="student-opt"><input type="checkbox" name="unit" value="youth" /><span>青少年</span></label>
+              <label class="student-opt"><input type="checkbox" name="unit" value="both" /><span>大專及青少年</span></label>
+            </div>
+          </div>
+          <div class="unit-group unit-church">
+            <span class="unit-sub">會所</span>
+            <div class="seg cols3">
+              <label class="church-opt"><input type="checkbox" name="unit" value="33" /><span>33會所</span></label>
+              <label class="church-opt"><input type="checkbox" name="unit" value="58" /><span>58會所</span></label>
+              <label class="church-opt"><input type="checkbox" name="unit" value="93" /><span>93會所</span></label>
+              <label class="church-opt"><input type="checkbox" name="unit" value="94" /><span>94會所</span></label>
+              <label class="church-opt"><input type="checkbox" name="unit" value="other" /><span>其他</span></label>
+            </div>
+          </div>
         </div>
         <input type="text" id="unitOther" class="other-input" placeholder="請輸入使用單位" hidden />
       </div>
@@ -153,7 +162,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot" title="點一下載入最新版">v1.10.1</footer>
+  <footer class="foot" title="點一下載入最新版">v1.10.2</footer>
 
   <script src="app.js"></script>
 </body>
