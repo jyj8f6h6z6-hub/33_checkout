@@ -282,8 +282,11 @@ function isBread() {
   return radio('purpose') === 'bread';
 }
 
+/* 使用單位（單選）：點選的按鈕，或「其他單位」輸入框有文字時為 'other' */
 function units() {
-  return [...document.querySelectorAll('input[name="unit"]:checked')].map((el) => el.value);
+  const picked = [...document.querySelectorAll('input[name="unit"]:checked')].map((el) => el.value);
+  if (picked.length) return picked;
+  return $('unitOther').value.trim() ? ['other'] : [];
 }
 
 function setUnits(list) {
@@ -749,7 +752,6 @@ function findAllMissing() {
   const list = [];
   const add = (el, msg) => { if (el) list.push({ el, msg }); };
   if (!units().length) add($('unitSeg'), '尚未選擇');
-  if (units().includes('other') && !$('unitOther').value.trim()) add($('unitOther'), '尚未填寫');
   if (!radio('purpose')) add(document.querySelector('input[name="purpose"]').closest('.seg'), '尚未選擇');
   if (radio('purpose') === 'other' && !$('purposeOther').value.trim()) add($('purposeOther'), '尚未填寫');
   if (!$('date').value) add($('date'), '尚未選擇');
@@ -1065,7 +1067,6 @@ function showMissing() {
 }
 
 function syncOtherInputs() {
-  $('unitOther').hidden = !units().includes('other');
   $('purposeOther').hidden = radio('purpose') !== 'other';
 }
 
@@ -1122,16 +1123,14 @@ document.addEventListener('change', (e) => {
     return;
   }
   if (t.name === 'purpose') applyPurposeDefaults(t.value, prevPurpose);
-  if (t.name === 'unit' && STUDENT.includes(t.value)) {
-    // 學生專項三選一；擘餅聚會時預選整潔區域
-    if (t.checked) STUDENT.forEach((v) => { if (v !== t.value) document.querySelector(`input[name="unit"][value="${v}"]`).checked = false; });
-    if (isBread()) applyGroupPreset(t.checked ? t.value : null);
+  if (t.name === 'unit') {
+    $('unitOther').value = ''; // 點了按鈕就清空「其他單位」
+    if (isBread()) applyGroupPreset(studentGroup()); // 擘餅聚會時依學生專項組別預選整潔區域
     renderClean();
   }
   if (t.name === 'unit' || t.name === 'purpose') {
     syncOtherInputs();
     renderHandover();
-    if (t.name === 'unit' && t.value === 'other' && t.checked) $('unitOther').focus();
     if (t.name === 'purpose') renderChecklist(); else update();
     return;
   }
@@ -1148,6 +1147,12 @@ document.addEventListener('input', (e) => {
   if (!t.matches('input[type="text"]')) return;
   if (t.dataset.field) {
     others[Number(t.closest('.other-entry').dataset.idx)][t.dataset.field] = t.value;
+  }
+  if (t.id === 'unitOther' && t.value.trim()) {
+    // 有輸入「其他單位」就取消按鈕
+    const had = studentGroup();
+    document.querySelectorAll('input[name="unit"]').forEach((el) => { el.checked = false; });
+    if (had && isBread()) { applyGroupPreset(null); renderClean(); }
   }
   renderHandover();
   update();
@@ -1567,11 +1572,9 @@ $('resetBtn').addEventListener('click', () => {
 
 /* ---------- 啟動 ---------- */
 
-// 只給學生專項使用時，隱藏四個會所與「其他」
+// 只給學生專項使用時，隱藏「會所」與「其他單位」兩區
 if (ONLY_STUDENT) {
-  document.querySelectorAll('#unitSeg .unit-church').forEach((el) => el.remove());
-} else {
-  $('unitLabel').textContent = '使用單位（可複選）';
+  document.querySelectorAll('#unitSeg .unit-church, #unitSeg .unit-other').forEach((el) => el.remove());
 }
 // 看圖視窗
 $('viewerClose').addEventListener('click', closePhotos);

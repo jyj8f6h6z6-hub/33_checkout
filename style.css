@@ -592,12 +592,19 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 .shared-note { margin: 0 4px 12px; font-size: 14px; color: var(--muted); }
 .unit-sub { display: block; margin: 0 0 8px; font-size: 15px; font-weight: 700; color: var(--green); }
 
-/* v1.10.2：使用單位分成「學生專項」與「會所」兩區 */
+/* v1.11.0：使用單位分成「會所」「其他單位」「學生專項」三區，各用不同淡色底 */
 .unit-group { border-radius: 14px; padding: 10px 10px 12px; }
-.unit-student { background: var(--green-soft); border: 1.5px solid #c9d6cb; }
-.unit-student .unit-sub::before { content: "🎓 "; }
-.unit-church { margin-top: 10px; border: 1.5px dashed var(--line); }
-.unit-church .unit-sub { color: var(--muted); }
+.unit-group + .unit-group { margin-top: 10px; }
+.unit-church { background: #e3e9e2; border: 1.5px solid #c9d6cb; }
+.unit-church .unit-sub { color: #24493d; }
+.unit-other { background: #f3e8d3; border: 1.5px solid #e4d6bb; }
+.unit-other .unit-sub { color: #7a5a1e; }
+.unit-other .other-input { margin: 0; background: #fffdf8; border-color: #e4d6bb; }
+.unit-eg { display: block; margin-top: 6px; font-size: 13px; line-height: 1.5; color: #8a7a5c; }
+.unit-student { background: #e1ebee; border: 1.5px solid #c5d6db; }
+.unit-student .unit-sub { color: #2c5560; }
+.seg.cols4 { grid-template-columns: repeat(4, 1fr); }
+#unitSeg .church-opt span { font-size: 15px; padding: 8px 2px; white-space: nowrap; letter-spacing: -0.02em; }
 
 /* v1.8.0：大標題可收合，捲動時固定在頂端（只在所屬部分範圍內固定，下一個大標題會把它推上去） */
 .part-title[data-part] {
