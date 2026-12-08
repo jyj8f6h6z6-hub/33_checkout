@@ -104,7 +104,7 @@ const SECTIONS = {
 const HINTS = {
   'power-4': '男女廁、電器室、中廊、101、102、103、105、106',
   'doors-1': '104室前',
-  'small-5': '101.102室內的白色鐵網門',
+  'small-5': '由101.102室進出，檢查外側安全門',
 };
 const CLEAN_HINTS = { corridor: '左、右兩條連通道' };
 
@@ -113,7 +113,7 @@ const PHOTO = {
   frontTimer: { src: 'images/check/front-timer.jpg', cap: 'B1前庭電箱（定時器）' },
   frontSwitch: { src: 'images/check/front-switch.jpg', cap: 'B1前庭牆上開關盒' },
   doorBig: { src: 'images/check/door-big.jpg', cap: '大會場黑板後方安全門' },
-  doorR12: { src: 'images/check/door-r12.jpg', cap: '101.102室內的白色鐵網門' },
+  doorR12: { src: 'images/check/door-r12.jpg', cap: '101.102室內側鐵網門（往外是安全門）' },
   panelSmall: { src: 'images/check/panel-small.jpg', cap: '小會場電盤：熱水器（浸池電熱器）、小會場電燈①②' },
   water: { src: 'images/check/water-switch.jpg', cap: '飲水機上方牆上的開關' },
   panelFan: { src: 'images/check/panel-fan.jpg', cap: '抽排風對照表與開關' },
