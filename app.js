@@ -1366,150 +1366,217 @@ function drawCheckout(ctx, m, W, draw) {
   } else {
     y = 48;
   }
+  y = drawHeader(ctx, m.info, P, W - P * 2, y, draw);
+  for (const b of m.blocks) y = drawBlock(ctx, b, P, W - P, y, draw);
+  return y + P;
+}
 
+/* 標題與基本資料（左邊 L、寬 Wd），回傳下一段的 y */
+function drawHeader(ctx, info, L, Wd, y, draw) {
   // 標題：左邊一條主色線
   if (draw) {
     ctx.fillStyle = C.green;
-    roundRect(ctx, P, y, 10, 108, 5);
+    roundRect(ctx, L, y, 10, 108, 5);
     ctx.fill();
     ctx.textBaseline = 'top';
     ctx.fillStyle = C.muted;
     ctx.font = `700 30px ${FONT}`;
-    ctx.fillText('第33.58.93.94聚會所', P + 30, y + 4);
+    ctx.fillText('第33.58.93.94聚會所', L + 30, y + 4);
     ctx.fillStyle = C.green;
     ctx.font = `700 50px ${FONT}`;
-    ctx.fillText('使用後離場檢查', P + 30, y + 46);
+    ctx.fillText('使用後離場檢查', L + 30, y + 46);
   }
   y += 108 + 38;
 
   // 基本資料
-  for (const [label, value] of m.info) {
+  for (const [label, value] of info) {
     ctx.font = `400 34px ${FONT}`;
     const lw = label ? ctx.measureText(`${label}：`).width : 0;
     ctx.font = `${label ? 700 : 400} 34px ${FONT}`;
-    const vl = wrapText(ctx, value || '', W - P * 2 - lw);
+    const vl = wrapText(ctx, value || '', Wd - lw);
     if (draw) {
       ctx.textBaseline = 'top';
       if (label) {
         ctx.fillStyle = C.muted;
         ctx.font = `400 34px ${FONT}`;
-        ctx.fillText(`${label}：`, P, y);
+        ctx.fillText(`${label}：`, L, y);
       }
       ctx.fillStyle = C.ink;
       ctx.font = `${label ? 700 : 400} 34px ${FONT}`;
-      vl.forEach((l, i) => ctx.fillText(l, P + lw, y + i * 48));
+      vl.forEach((l, i) => ctx.fillText(l, L + lw, y + i * 48));
     }
     y += vl.length * 48 + 4;
   }
   y += 20;
 
+  return y;
+}
+
+/* 一個區塊（分部標題／區域／交代句），畫在 L～R 之間，回傳下一段的 y */
+function drawBlock(ctx, b, L, R, y, draw) {
   const boxS = 40;
-  const nameX = P + boxS + 22;
-  const stateRight = W - P;
-  for (const b of m.blocks) {
-    if (b.type === 'part') {
-      // 分部標題（水電門禁／整潔）
-      y += 10;
-      ctx.font = `700 36px ${FONT}`;
-      const pl = wrapText(ctx, b.text, W - P * 2 - 40);
-      const h = pl.length * 48 + 36;
-      if (draw) {
-        ctx.fillStyle = C.soft;
-        roundRect(ctx, P, y, W - P * 2, h, 14);
-        ctx.fill();
-        ctx.fillStyle = C.green;
-        ctx.textBaseline = 'top';
-        pl.forEach((l, i) => ctx.fillText(l, P + 24, y + 22 + i * 48));
-      }
-      y += h + 16;
-      continue;
-    }
-    if (b.type === 'tail') {
-      // 結尾交代
-      y += 10;
-      ctx.font = `400 34px ${FONT}`;
-      const lines = b.lines.flatMap((t) => wrapText(ctx, t, W - P * 2 - 40));
-      const boxH = lines.length * 50 + 44;
-      if (draw) {
-        ctx.fillStyle = C.soft;
-        roundRect(ctx, P, y, W - P * 2, boxH, 18);
-        ctx.fill();
-        ctx.fillStyle = C.ink;
-        ctx.textBaseline = 'top';
-        lines.forEach((l, i) => ctx.fillText(l, P + 20, y + 22 + i * 50));
-      }
-      y += boxH + 20;
-      continue;
-    }
-    const sec = b;
-    y += 14;
+  const nameX = L + boxS + 22;
+  const stateRight = R;
+  if (b.type === 'part') {
+    // 分部標題（水電門禁／整潔）
+    y += 10;
+    ctx.font = `700 36px ${FONT}`;
+    const pl = wrapText(ctx, b.text, R - L - 40);
+    const h = pl.length * 48 + 36;
     if (draw) {
+      ctx.fillStyle = C.soft;
+      roundRect(ctx, L, y, R - L, h, 14);
+      ctx.fill();
       ctx.fillStyle = C.green;
-      ctx.font = `700 38px ${FONT}`;
       ctx.textBaseline = 'top';
-      ctx.fillText(sec.title, P, y);
-      const done = sec.items.filter((it) => it[2]).length;
-      ctx.fillStyle = C.gold;
-      ctx.font = `700 30px ${FONT}`;
+      pl.forEach((l, i) => ctx.fillText(l, L + 24, y + 22 + i * 48));
+    }
+    y += h + 16;
+    return y;
+  }
+  if (b.type === 'tail') {
+    // 結尾交代
+    y += 10;
+    ctx.font = `400 34px ${FONT}`;
+    const lines = b.lines.flatMap((t) => wrapText(ctx, t, R - L - 40));
+    const boxH = lines.length * 50 + 44;
+    if (draw) {
+      ctx.fillStyle = C.soft;
+      roundRect(ctx, L, y, R - L, boxH, 18);
+      ctx.fill();
+      ctx.fillStyle = C.ink;
+      ctx.textBaseline = 'top';
+      lines.forEach((l, i) => ctx.fillText(l, L + 20, y + 22 + i * 50));
+    }
+    y += boxH + 20;
+    return y;
+  }
+  const sec = b;
+  y += 14;
+  if (draw) {
+    ctx.fillStyle = C.green;
+    ctx.font = `700 38px ${FONT}`;
+    ctx.textBaseline = 'top';
+    ctx.fillText(sec.title, L, y);
+    const done = sec.items.filter((it) => it[2]).length;
+    ctx.fillStyle = C.gold;
+    ctx.font = `700 30px ${FONT}`;
+    ctx.textAlign = 'right';
+    ctx.fillText(`${done}/${sec.items.length}`, R, y + 6);
+    ctx.textAlign = 'left';
+  }
+  y += 62;
+  for (const [name, state, done] of sec.items) {
+    ctx.font = `700 34px ${FONT}`;
+    const stateW = ctx.measureText(state || '').width;
+    ctx.font = `400 34px ${FONT}`;
+    const nameLines = wrapText(ctx, name, stateRight - stateW - 28 - nameX);
+    const rowH = Math.max(boxS, nameLines.length * 46) + 26;
+    if (draw) {
+      // 分隔線
+      ctx.strokeStyle = C.line;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(L, y - 13);
+      ctx.lineTo(R, y - 13);
+      ctx.stroke();
+      const by = y + (rowH - 26 - boxS) / 2;
+      if (done) {
+        // 勾選框
+        ctx.fillStyle = C.green;
+        roundRect(ctx, L, by, boxS, boxS, 9);
+        ctx.fill();
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(L + 10, by + 21);
+        ctx.lineTo(L + 17, by + 29);
+        ctx.lineTo(L + 31, by + 12);
+        ctx.stroke();
+      } else {
+        // 未使用：空框
+        ctx.strokeStyle = C.line;
+        ctx.lineWidth = 3;
+        roundRect(ctx, L + 1.5, by + 1.5, boxS - 3, boxS - 3, 9);
+        ctx.stroke();
+      }
+      // 設備名稱
+      ctx.fillStyle = done ? C.ink : C.muted;
+      ctx.font = `400 34px ${FONT}`;
+      ctx.textBaseline = 'top';
+      const textTop = y + (rowH - 26 - nameLines.length * 46) / 2 + 4;
+      nameLines.forEach((l, i) => ctx.fillText(l, nameX, textTop + i * 46));
+      // 狀態
+      ctx.fillStyle = done ? C.green : C.muted;
+      ctx.font = `700 34px ${FONT}`;
       ctx.textAlign = 'right';
-      ctx.fillText(`${done}/${sec.items.length}`, W - P, y + 6);
+      ctx.fillText(state || '', stateRight, y + (rowH - 26 - 46) / 2 + 4);
       ctx.textAlign = 'left';
     }
-    y += 62;
-    for (const [name, state, done] of sec.items) {
-      ctx.font = `700 34px ${FONT}`;
-      const stateW = ctx.measureText(state || '').width;
-      ctx.font = `400 34px ${FONT}`;
-      const nameLines = wrapText(ctx, name, stateRight - stateW - 28 - nameX);
-      const rowH = Math.max(boxS, nameLines.length * 46) + 26;
-      if (draw) {
-        // 分隔線
-        ctx.strokeStyle = C.line;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(P, y - 13);
-        ctx.lineTo(W - P, y - 13);
-        ctx.stroke();
-        const by = y + (rowH - 26 - boxS) / 2;
-        if (done) {
-          // 勾選框
-          ctx.fillStyle = C.green;
-          roundRect(ctx, P, by, boxS, boxS, 9);
-          ctx.fill();
-          ctx.strokeStyle = '#fff';
-          ctx.lineWidth = 5;
-          ctx.lineCap = 'round';
-          ctx.lineJoin = 'round';
-          ctx.beginPath();
-          ctx.moveTo(P + 10, by + 21);
-          ctx.lineTo(P + 17, by + 29);
-          ctx.lineTo(P + 31, by + 12);
-          ctx.stroke();
-        } else {
-          // 未使用：空框
-          ctx.strokeStyle = C.line;
-          ctx.lineWidth = 3;
-          roundRect(ctx, P + 1.5, by + 1.5, boxS - 3, boxS - 3, 9);
-          ctx.stroke();
-        }
-        // 設備名稱
-        ctx.fillStyle = done ? C.ink : C.muted;
-        ctx.font = `400 34px ${FONT}`;
-        ctx.textBaseline = 'top';
-        const textTop = y + (rowH - 26 - nameLines.length * 46) / 2 + 4;
-        nameLines.forEach((l, i) => ctx.fillText(l, nameX, textTop + i * 46));
-        // 狀態
-        ctx.fillStyle = done ? C.green : C.muted;
-        ctx.font = `700 34px ${FONT}`;
-        ctx.textAlign = 'right';
-        ctx.fillText(state || '', stateRight, y + (rowH - 26 - 46) / 2 + 4);
-        ctx.textAlign = 'left';
-      }
-      y += rowH;
-    }
-    y += 16;
+    y += rowH;
   }
-  return y + P;
+  y += 16;
+  return y;
+}
+
+/* 一頁式 A4（直式三欄）：3 張以上時合併成一張 */
+const SHEET_W = 2480;
+const SHEET_H = 3508;
+
+function drawSheet(pages) {
+  const canvas = document.createElement('canvas');
+  canvas.width = SHEET_W;
+  canvas.height = SHEET_H;
+  const ctx = canvas.getContext('2d');
+  const M = 80; // 頁邊
+  const G = 56; // 欄距
+  // 合併各頁的區塊，拿掉「（續）」分部標題
+  const blocks = pages.flatMap((pg) => pg.blocks).filter((b) => !(b.type === 'part' && b.text.includes('（續）')));
+  const info = pages[0].info;
+
+  // 依縮放比例 s 排版：三欄連續分配，讓最高的一欄盡量矮
+  const layout = (s) => {
+    const um = M / s;
+    const ug = G / s;
+    const cw = (SHEET_W / s - um * 2 - ug * 2) / 3;
+    const hh = drawHeader(ctx, info, um, SHEET_W / s - um * 2, um, false) + 10;
+    const hs = blocks.map((b) => drawBlock(ctx, b, 0, cw, 0, false));
+    const sum = (i, j) => hs.slice(i, j).reduce((a, c) => a + c, 0);
+    let best = null;
+    for (let i = 0; i <= blocks.length; i += 1) {
+      for (let j = i; j <= blocks.length; j += 1) {
+        const tall = Math.max(sum(0, i), sum(i, j), sum(j, blocks.length));
+        if (!best || tall < best.tall) best = { i, j, tall };
+      }
+    }
+    return { s, um, ug, cw, hh, cuts: [0, best.i, best.j, blocks.length], total: (hh + best.tall + um) * s };
+  };
+  let lay = layout(1.1);
+  for (let k = 0; k < 8 && lay.total > SHEET_H; k += 1) lay = layout(lay.s * (SHEET_H / lay.total) * 0.98);
+
+  ctx.fillStyle = C.bg;
+  ctx.fillRect(0, 0, SHEET_W, SHEET_H);
+  ctx.save();
+  ctx.scale(lay.s, lay.s);
+  drawHeader(ctx, info, lay.um, SHEET_W / lay.s - lay.um * 2, lay.um, true);
+  for (let c = 0; c < 3; c += 1) {
+    const x = lay.um + c * (lay.cw + lay.ug);
+    let y = lay.hh;
+    for (let k = lay.cuts[c]; k < lay.cuts[c + 1]; k += 1) y = drawBlock(ctx, blocks[k], x, x + lay.cw, y, true);
+    if (c > 0) {
+      // 欄與欄之間的細線
+      ctx.strokeStyle = C.line;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x - lay.ug / 2, lay.hh);
+      ctx.lineTo(x - lay.ug / 2, SHEET_H / lay.s - lay.um);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+  return canvas;
 }
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -1542,6 +1609,14 @@ async function makeImageFiles() {
   try {
     const pages = buildPages();
     const base = `checkout-${$('date').value.replace(/-/g, '')}`;
+    if (pages.length >= 3) {
+      // 3 張以上合併成一張 A4 直式三欄
+      const canvas = drawSheet(pages);
+      const file = await new Promise((resolve) => {
+        canvas.toBlob((blob) => resolve(blob ? new File([blob], `${base}.png`, { type: 'image/png' }) : null), 'image/png');
+      });
+      return file ? [file] : null;
+    }
     const files = await Promise.all(pages.map((m, i) => drawPage(m, pages.length > 1 ? `${base}-${i + 1}.png` : `${base}.png`)));
     return files.every(Boolean) ? files : null;
   } catch (e) {

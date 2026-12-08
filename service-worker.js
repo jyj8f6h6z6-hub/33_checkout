@@ -1,5 +1,5 @@
 // 離線快取：B1 收訊不好時也能開啟。改版時請更新 CACHE_VERSION。
-const CACHE_VERSION = 'v1.11.0';
+const CACHE_VERSION = 'v1.12.0';
 const CACHE = `checkout-${CACHE_VERSION}`;
 const CORE = [
   './',
