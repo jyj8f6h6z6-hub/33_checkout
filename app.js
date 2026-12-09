@@ -17,7 +17,7 @@ const SPACE_NAMES = { big: '大會場', small: '小會場', r12: '101.102室', r
 // 和「還在使用的單位」場地選項對應的名稱
 const PLACE_OF = { big: '大會場', small: '小會場', r12: '101.102室', r103: '103室', r104: '104室', r105: '105室' };
 const ROOM_KEYS = ['r103', 'r104', 'r105']; // 對應 SECTIONS.rooms 的項目順序
-const STATE_KEY = 'checkout-state-v10'; // 項目有增減時換新編號，避免舊的勾選對錯項目
+const STATE_KEY = 'checkout-state-v11'; // 項目有增減時換新編號，避免舊的勾選對錯項目
 const LEADER_KEY = 'checkout-leader';
 const STATE_MAX_AGE = 12 * 60 * 60 * 1000; // 填到一半離開，12 小時內回來會保留
 
@@ -140,6 +140,9 @@ function itemText(key, i) {
 }
 
 // 主日晨興（早上 8–9 點）只列用得到的項目（數字為上方 items 的順序，從 0 起算）
+// 麥克風項目（最後離開時，沒用的會場不列）
+const MIC_ITEMS = { big: [2, 3], small: [3] };
+
 const MORNING_ITEMS = {
   big: [0, 1, 4, 5], // 不列麥克風
   small: [0, 1, 2, 4, 5], // 不列麥克風
@@ -353,7 +356,11 @@ function plan() {
   let shared = [];
 
   if (last === 'yes') {
-    ['entrance', ...venues, 'doors', 'rooms', 'toilet', 'water', 'power'].forEach((key) => push(key, all(key)));
+    // 全部順帶檢查；但麥克風只列我們用過的會場（W 系列與鵝頸麥克風）
+    ['entrance', ...venues, 'doors', 'rooms', 'toilet', 'water', 'power'].forEach((key) => {
+      const skip = MIC_ITEMS[key] && !ours.includes(key) ? MIC_ITEMS[key] : [];
+      push(key, all(key).filter((i) => !skip.includes(i)));
+    });
   } else {
     const list = filledOthers();
     const places = list.flatMap((o) => o.places);
@@ -951,6 +958,7 @@ function loadState() {
     localStorage.removeItem('checkout-state-v7');
     localStorage.removeItem('checkout-state-v8');
     localStorage.removeItem('checkout-state-v9');
+    localStorage.removeItem('checkout-state-v10');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
   let s = null;
