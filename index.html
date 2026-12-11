@@ -55,6 +55,7 @@
           <label><input type="radio" name="purpose" value="default" /><span>禱告聚會</span></label>
           <label><input type="radio" name="purpose" value="morning" /><span>主日晨興</span></label>
           <label><input type="radio" name="purpose" value="bread" /><span>主日擘餅聚會</span></label>
+          <label><input type="radio" name="purpose" value="fellowship" /><span>事奉交通</span></label>
           <label><input type="radio" name="purpose" value="other" /><span>其他</span></label>
         </div>
         <input type="text" id="purposeOther" class="other-input" placeholder="請填寫使用事由" maxlength="20" hidden />
@@ -63,10 +64,11 @@
       <div class="field">
         <span class="label">使用時間</span>
         <input type="date" id="date" />
+        <small class="date-label" id="dateLabel"></small>
         <div class="time-row">
-          <input type="time" id="timeStart" />
+          <select id="timeStart" class="time-select" aria-label="開始時間"></select>
           <span>至</span>
-          <input type="time" id="timeEnd" />
+          <select id="timeEnd" class="time-select" aria-label="結束時間"></select>
         </div>
       </div>
 
@@ -165,7 +167,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot" title="點一下載入最新版">v1.13.0</footer>
+  <footer class="foot" title="點一下載入最新版">v1.14.0</footer>
 
   <script src="app.js"></script>
 </body>

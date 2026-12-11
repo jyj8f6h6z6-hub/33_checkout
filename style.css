@@ -659,3 +659,19 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 .viewer-bar button { flex: 1; }
 .viewer-bar button.ghost { background: rgba(255, 255, 255, 0.92); }
 .foot { cursor: pointer; }
+
+/* v1.14.0：時間下拉選單、日期週幾 */
+.time-select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  font-size: 17px;
+  padding: 11px 12px;
+  border: 1.5px solid var(--line);
+  border-radius: 12px;
+  background: #fffdf8;
+  color: var(--ink);
+  min-height: 48px;
+}
+.time-select:focus { outline: none; border-color: var(--green); }
+.date-label { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }

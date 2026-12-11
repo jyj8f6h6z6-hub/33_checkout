@@ -1,7 +1,7 @@
 'use strict';
 
 const TITLE = '【第33.58.93.94聚會所使用後離場檢查】';
-const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主日擘餅聚會' }; // 其他：填空
+const PURPOSES = { default: '禱告聚會', morning: '主日晨興', bread: '主日擘餅聚會', fellowship: '事奉交通' }; // 其他：填空
 // 暫時只給學生專項使用；要恢復四個會所時改成 false
 const ONLY_STUDENT = false;
 
@@ -201,9 +201,81 @@ let lastPreset = []; // 上一次分組預選的區域（換分組時先取消�
 let showErrors = false; // 第一次按「複製文字」或「傳送到 LINE」後才顯示紅字
 let doneAt = null; // 檢查完成時間：第一次按「複製文字」或「傳送到 LINE」時記錄；之後改了內容就重新記錄
 
+/* ---------- 日期、時間格式：2026/12/11(週五)、晚上 07:00 ---------- */
+
+const pad2 = (n) => String(n).padStart(2, '0');
+
+function fmtDate(d) {
+  return `${d.getFullYear()}/${pad2(d.getMonth() + 1)}/${pad2(d.getDate())}(週${WEEKDAYS[d.getDay()]})`;
+}
+
+/* 'HH:MM' → ['晚上', '07:00']：00–11 上午、12–17 下午、18–23 晚上（12 小時制） */
+function periodOf(hm) {
+  const [h, m] = hm.split(':').map(Number);
+  const period = h < 12 ? '上午' : h < 18 ? '下午' : '晚上';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return [period, `${pad2(h12)}:${pad2(m)}`];
+}
+
+function fmt12(hm) {
+  return periodOf(hm).join(' ');
+}
+
+/* 同一時段只寫一次：晚上 07:00–09:00；跨時段：下午 05:00–晚上 07:00 */
+function fmtRange(a, b) {
+  const [pa, ta] = periodOf(a);
+  const [pb, tb] = periodOf(b);
+  return pa === pb ? `${pa} ${ta}–${tb}` : `${pa} ${ta}–${pb} ${tb}`;
+}
+
 function fmtDateTime(d) {
-  const p = (n) => String(n).padStart(2, '0');
-  return `${d.getMonth() + 1}/${d.getDate()}（${WEEKDAYS[d.getDay()]}）${p(d.getHours())}:${p(d.getMinutes())}`;
+  return `${fmtDate(d)} ${fmt12(`${pad2(d.getHours())}:${pad2(d.getMinutes())}`)}`;
+}
+
+/* ---------- 時間下拉選單：每 30 分鐘一格；結束只列開始之後 ---------- */
+
+const SLOTS = Array.from({ length: 48 }, (_, i) => `${pad2(Math.floor(i / 2))}:${i % 2 ? '30' : '00'}`);
+const addMin = (hm, min) => {
+  const [h, m] = hm.split(':').map(Number);
+  const t = Math.min(23 * 60 + 30, h * 60 + m + min);
+  return `${pad2(Math.floor(t / 60))}:${pad2(t % 60)}`;
+};
+
+function fillOptions(sel, list, value) {
+  sel.innerHTML = '';
+  for (const v of list) {
+    const o = document.createElement('option');
+    o.value = v;
+    o.textContent = fmt12(v);
+    sel.appendChild(o);
+  }
+  if (value && list.includes(value)) sel.value = value;
+}
+
+/* 設定開始、結束時間；結束時間不晚於開始就改成開始 + 2 小時 */
+function setTimes(start, end) {
+  fillOptions($('timeStart'), SLOTS.slice(0, -1), start);
+  const s0 = $('timeStart').value;
+  const ends = SLOTS.filter((v) => v > s0);
+  let e0 = end && end > s0 && ends.includes(end) ? end : addMin(s0, 120);
+  if (!ends.includes(e0)) e0 = ends[ends.length - 1];
+  fillOptions($('timeEnd'), ends, e0);
+}
+
+/* 開網頁時的預設時間：現在的整點往前 3 小時開始，再加 2 小時結束 */
+let openTimes = ['', ''];
+function defaultTimes() {
+  const h = Math.max(0, new Date().getHours() - 3);
+  const start = `${pad2(h)}:00`;
+  openTimes = [start, addMin(start, 120)];
+  return openTimes;
+}
+
+function showDateLabel() {
+  const v = $('date').value;
+  if (!v) { $('dateLabel').textContent = ''; return; }
+  const [y, m, d] = v.split('-').map(Number);
+  $('dateLabel').textContent = fmtDate(new Date(y, m - 1, d));
 }
 
 function stampDone() {
@@ -235,7 +307,7 @@ function fmtWhen(d) {
   const p = (n) => String(n).padStart(2, '0');
   const now = new Date();
   const sameDay = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
-  return sameDay ? `${p(d.getHours())}:${p(d.getMinutes())}` : fmtDateTime(d);
+  return sameDay ? fmt12(`${p(d.getHours())}:${p(d.getMinutes())}`) : fmtDateTime(d);
 }
 
 function tooEarly() {
@@ -824,8 +896,7 @@ function buildText() {
   const unit = unitText();
   const purpose = radio('purpose') === 'other' ? ($('purposeOther').value.trim() || '○○') : PURPOSES[radio('purpose')] || PURPOSES.default;
   const [y, m, d] = $('date').value.split('-').map(Number);
-  const wd = WEEKDAYS[new Date(y, m - 1, d).getDay()];
-  const time = `${m}/${d}（${wd}）${$('timeStart').value}–${$('timeEnd').value}`;
+  const time = `${fmtDate(new Date(y, m - 1, d))} ${fmtRange($('timeStart').value, $('timeEnd').value)}`;
   const space = p.spaces.map((k) => SPACE_NAMES[k]).join('、');
 
   const lines = [
@@ -935,7 +1006,7 @@ function saveState() {
       units: units(), unitOther: $('unitOther').value,
       cleanAreas, cleanStatus, lastPreset,
       purpose: radio('purpose'), purposeOther: $('purposeOther').value,
-      date: $('date').value, timeStart: $('timeStart').value, timeEnd: $('timeEnd').value,
+      date: $('date').value, timeStart: $('timeStart').value, timeEnd: $('timeEnd').value, openTimes,
       spaces: spaces(), last: radio('last'), roomAc: radio('roomAc'),
       others,
       checked: [...checked],
@@ -961,6 +1032,8 @@ function loadState() {
     localStorage.removeItem('checkout-state-v10');
   } catch (e) { /* ignore */ }
   $('date').value = todayStr();
+  setTimes(...defaultTimes());
+  showDateLabel();
   let s = null;
   try { s = JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) { s = null; }
   if (!s || Date.now() - s.savedAt > STATE_MAX_AGE) return;
@@ -970,11 +1043,12 @@ function loadState() {
   if (Array.isArray(s.lastPreset)) lastPreset = s.lastPreset;
   if (s.cleanStatus && typeof s.cleanStatus === 'object') Object.assign(cleanStatus, s.cleanStatus);
   if (PURPOSES[s.purpose] || s.purpose === 'other') setRadio('purpose', s.purpose);
+  if (Array.isArray(s.openTimes)) openTimes = s.openTimes;
   if (typeof s.purposeOther === 'string') $('purposeOther').value = s.purposeOther;
   lastPurpose = radio('purpose');
   if (s.date) $('date').value = s.date;
-  if (s.timeStart) $('timeStart').value = s.timeStart;
-  if (s.timeEnd) $('timeEnd').value = s.timeEnd;
+  showDateLabel();
+  if (s.timeStart) setTimes(s.timeStart, s.timeEnd);
   if (Array.isArray(s.spaces)) setSpaces(s.spaces);
   if (s.last) setRadio('last', s.last);
   if (s.roomAc) setRadio('roomAc', s.roomAc);
@@ -1001,8 +1075,8 @@ function resetForm() {
   document.querySelectorAll('input[name="purpose"]').forEach((el) => { el.checked = false; });
   lastPurpose = '';
   $('date').value = todayStr();
-  $('timeStart').value = ''; // 選了使用事由才帶入時間
-  $('timeEnd').value = '';
+  showDateLabel();
+  setTimes(...defaultTimes());
   setSpaces([]);
   document.querySelectorAll('input[name="last"], input[name="roomAc"]').forEach((el) => { el.checked = false; });
   syncOtherInputs();
@@ -1014,22 +1088,18 @@ function resetForm() {
 /* ---------- 互動 ---------- */
 
 /* 選主日晨興：時間改 08:00–09:00、使用空間選小會場；改回其他事由時，時間還原成晚上 */
-let otherTimes = ['', '']; // 選「其他」時自動帶入的時間（沒改過就可以換回其他事由的預設）
 const PURPOSE_TIMES = { default: ['20:00', '21:30'], morning: ['08:00', '09:00'], bread: ['09:30', '13:00'] };
 
 /* 換事由時：時間若還是某個事由的預設值，就換成新事由的預設；晨興預選小會場、擘餅預選兩個都用 */
 function applyPurposeDefaults(value, prev) {
   const [s0, e0] = [$('timeStart').value, $('timeEnd').value];
-  const untouched = [...Object.values(PURPOSE_TIMES), otherTimes, ['', '']].some(([a, b]) => a === s0 && b === e0);
-  if (untouched && PURPOSE_TIMES[value]) [$('timeStart').value, $('timeEnd').value] = PURPOSE_TIMES[value];
+  // 時間沒手動改過（還是某事由的預設或開網頁時的預設）才自動換
+  const untouched = [...Object.values(PURPOSE_TIMES), openTimes].some(([a, b]) => a === s0 && b === e0);
+  if (untouched) {
+    if (PURPOSE_TIMES[value]) setTimes(...PURPOSE_TIMES[value]);
+    else setTimes(...defaultTimes()); // 事奉交通、其他：現在的整點往前 3 小時，加 2 小時
+  }
   if (value === 'other') {
-    // 結束：現在往前最近的整點或半點；開始：再往前 2 小時
-    const now = new Date();
-    const end = now.getHours() * 60 + (now.getMinutes() >= 30 ? 30 : 0);
-    const start = Math.max(0, end - 120);
-    const hm = (m) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-    otherTimes = [hm(start), hm(end)];
-    [$('timeStart').value, $('timeEnd').value] = otherTimes;
     $('purposeOther').hidden = false;
     $('purposeOther').focus();
   }
@@ -1142,7 +1212,9 @@ document.addEventListener('change', (e) => {
     if (t.name === 'purpose') renderChecklist(); else update();
     return;
   }
-  if (t.name === 'space' || t.name === 'last' || t.name === 'roomAc' || t.id === 'timeEnd') {
+  if (t.id === 'date') showDateLabel();
+  if (t.id === 'timeStart') setTimes(t.value, $('timeEnd').value); // 結束選單只列開始之後
+  if (t.name === 'space' || t.name === 'last' || t.name === 'roomAc' || t.id === 'timeEnd' || t.id === 'timeStart') {
     renderChecklist();
     return;
   }
