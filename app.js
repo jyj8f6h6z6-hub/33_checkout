@@ -1601,11 +1601,15 @@ function drawBlock(ctx, b, L, R, y, draw) {
   return y;
 }
 
-/* 一頁式 A4（直式三欄）：3 張以上時合併成一張 */
+/* 一頁式 A4 直式：3 張以上合併成三欄；電腦版 2 張合併成兩欄（左：第 1 張，右：第 2 張） */
 const SHEET_W = 2480;
 const SHEET_H = 3508;
 
-function drawSheet(pages) {
+/* 電腦版：電腦版 LINE 從 Windows 分享只收第一張圖（iPad 會偽裝成 Mac，用觸控點判斷排除） */
+const IS_DESKTOP = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+  && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
+function drawSheet(pages, cols = 3) {
   const canvas = document.createElement('canvas');
   canvas.width = SHEET_W;
   canvas.height = SHEET_H;
@@ -1613,17 +1617,23 @@ function drawSheet(pages) {
   const M = 80; // 頁邊
   const G = 56; // 欄距
   // 合併各頁的區塊，拿掉「（續）」分部標題
-  const blocks = pages.flatMap((pg) => pg.blocks).filter((b) => !(b.type === 'part' && b.text.includes('（續）')));
+  const keep = (b) => !(b.type === 'part' && b.text.includes('（續）'));
+  const blocks = pages.flatMap((pg) => pg.blocks).filter(keep);
   const info = pages[0].info;
+  const firstLen = pages[0].blocks.filter(keep).length; // 兩欄時以第 1 張、第 2 張分欄
 
   // 依縮放比例 s 排版：三欄連續分配，讓最高的一欄盡量矮
   const layout = (s) => {
     const um = M / s;
     const ug = G / s;
-    const cw = (SHEET_W / s - um * 2 - ug * 2) / 3;
+    const cw = (SHEET_W / s - um * 2 - ug * (cols - 1)) / cols;
     const hh = drawHeader(ctx, info, um, SHEET_W / s - um * 2, um, false) + 10;
     const hs = blocks.map((b) => drawBlock(ctx, b, 0, cw, 0, false));
     const sum = (i, j) => hs.slice(i, j).reduce((a, c) => a + c, 0);
+    if (cols === 2) {
+      const tall = Math.max(sum(0, firstLen), sum(firstLen, blocks.length));
+      return { s, um, ug, cw, hh, cuts: [0, firstLen, blocks.length], total: (hh + tall + um) * s };
+    }
     let best = null;
     for (let i = 0; i <= blocks.length; i += 1) {
       for (let j = i; j <= blocks.length; j += 1) {
@@ -1641,7 +1651,7 @@ function drawSheet(pages) {
   ctx.save();
   ctx.scale(lay.s, lay.s);
   drawHeader(ctx, info, lay.um, SHEET_W / lay.s - lay.um * 2, lay.um, true);
-  for (let c = 0; c < 3; c += 1) {
+  for (let c = 0; c < cols; c += 1) {
     const x = lay.um + c * (lay.cw + lay.ug);
     let y = lay.hh;
     for (let k = lay.cuts[c]; k < lay.cuts[c + 1]; k += 1) y = drawBlock(ctx, blocks[k], x, x + lay.cw, y, true);
@@ -1689,9 +1699,9 @@ async function makeImageFiles() {
   try {
     const pages = buildPages();
     const base = `checkout-${$('date').value.replace(/-/g, '')}`;
-    if (pages.length >= 3) {
-      // 3 張以上合併成一張 A4 直式三欄
-      const canvas = drawSheet(pages);
+    if (pages.length >= 3 || (pages.length === 2 && IS_DESKTOP)) {
+      // 3 張以上合併成一張 A4 直式三欄；電腦版 2 張合併成兩欄
+      const canvas = drawSheet(pages, pages.length >= 3 ? 3 : 2);
       const file = await new Promise((resolve) => {
         canvas.toBlob((blob) => resolve(blob ? new File([blob], `${base}.png`, { type: 'image/png' }) : null), 'image/png');
       });
