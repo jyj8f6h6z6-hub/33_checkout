@@ -148,6 +148,12 @@
       <h3>傳送到 LINE</h3>
       <button type="button" id="sendText" class="primary">傳送文字</button>
       <button type="button" id="sendImage" class="ghost">傳送圖片</button>
+      <div id="downloadRow" class="download-row" hidden>
+        <span>下載圖片</span>
+        <button type="button" class="ghost" data-format="png">PNG</button>
+        <button type="button" class="ghost" data-format="jpg">JPG</button>
+        <button type="button" class="ghost" data-format="pdf">PDF</button>
+      </div>
       <button type="button" class="cancel" data-close>取消</button>
     </div>
   </div>
@@ -167,7 +173,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot" title="點一下載入最新版">v1.14.1</footer>
+  <footer class="foot" title="點一下載入最新版">v1.15.0</footer>
 
   <script src="app.js"></script>
 </body>

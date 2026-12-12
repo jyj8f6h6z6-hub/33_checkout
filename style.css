@@ -675,3 +675,9 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 }
 .time-select:focus { outline: none; border-color: var(--green); }
 .date-label { display: block; margin-top: 4px; font-size: 14px; color: var(--muted); }
+
+/* v1.15.0：電腦版下載圖片（選格式） */
+.download-row { display: grid; grid-template-columns: auto 1fr 1fr 1fr; gap: 8px; align-items: center; }
+.download-row[hidden] { display: none; }
+.download-row span { font-size: 16px; color: var(--muted); padding: 0 4px; }
+.sheet-panel .download-row button { min-height: 50px; font-size: 17px; }

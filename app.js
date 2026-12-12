@@ -1282,7 +1282,7 @@ let imagePromise = null;
 
 function openSheet() {
   $('sheet').hidden = false;
-  imagePromise = makeImageFiles(); // 先畫好，按「傳送圖片」時可以馬上分享
+  if (!IS_DESKTOP) imagePromise = makeImageFiles(); // 手機先畫好，按「傳送圖片」時可以馬上分享
 }
 
 function closeSheet() {
@@ -1319,6 +1319,18 @@ $('sendImage').addEventListener('click', async () => {
   downloadFiles(files);
 });
 
+/* 電腦版：不用分享，一律下載（一張圖；格式 PNG／JPG／PDF） */
+document.querySelectorAll('#downloadRow [data-format]').forEach((btn) => btn.addEventListener('click', async () => {
+  const fmt = btn.dataset.format;
+  const file = await makeDownloadFile(fmt);
+  closeSheet();
+  if (!file) {
+    toast('無法產生檔案，請改用複製文字');
+    return;
+  }
+  downloadFiles([file]);
+}));
+
 document.querySelectorAll('#sheet [data-close]').forEach((el) => el.addEventListener('click', closeSheet));
 
 function downloadFiles(files) {
@@ -1332,7 +1344,8 @@ function downloadFiles(files) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   }, i * 400));
-  toast(files.length > 1 ? `已下載 ${files.length} 張圖片，請從相簿傳到 LINE` : '已下載圖片，請從相簿傳到 LINE');
+  if (IS_DESKTOP) toast(`已下載 ${files[0].name}，請從「下載」資料夾拖進 LINE`);
+  else toast(files.length > 1 ? `已下載 ${files.length} 張圖片，請從相簿傳到 LINE` : '已下載圖片，請從相簿傳到 LINE');
 }
 
 /* 圖片內容：和 LINE 文字相同；每張水電門禁最多 4 區、整潔最多 6 區，超過的換下一張 */
@@ -1605,7 +1618,7 @@ function drawBlock(ctx, b, L, R, y, draw) {
 const SHEET_W = 2480;
 const SHEET_H = 3508;
 
-/* 電腦版：電腦版 LINE 從 Windows 分享只收第一張圖（iPad 會偽裝成 Mac，用觸控點判斷排除） */
+/* 電腦版：分享不好用（電腦版 LINE 只收第一張），一律改下載（iPad 會偽裝成 Mac，用觸控點判斷排除） */
 const IS_DESKTOP = !/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
   && !(/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 
@@ -1680,6 +1693,13 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function drawPage(m, name) {
+  const canvas = pageCanvas(m);
+  return new Promise((resolve) => {
+    canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: 'image/png' }) : null), 'image/png');
+  });
+}
+
+function pageCanvas(m) {
   const W = 1080;
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
@@ -1689,9 +1709,69 @@ function drawPage(m, name) {
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
   drawCheckout(ctx, m, W, true);
-  return new Promise((resolve) => {
-    canvas.toBlob((blob) => resolve(blob ? new File([blob], name, { type: 'image/png' }) : null), 'image/png');
-  });
+  return canvas;
+}
+
+/* ---------- 電腦版下載：一律一個檔案（1 張直接、2 張兩欄、3 張以上三欄） ---------- */
+
+const toBlob = (canvas, type, q) => new Promise((resolve) => canvas.toBlob(resolve, type, q));
+
+async function makeDownloadFile(fmt) {
+  try {
+    const pages = buildPages();
+    const base = `checkout-${$('date').value.replace(/-/g, '')}`;
+    const canvas = pages.length === 1 ? pageCanvas(pages[0]) : drawSheet(pages, pages.length >= 3 ? 3 : 2);
+    if (fmt === 'png') {
+      const blob = await toBlob(canvas, 'image/png');
+      return blob && new File([blob], `${base}.png`, { type: 'image/png' });
+    }
+    const jpg = await toBlob(canvas, 'image/jpeg', 0.9);
+    if (!jpg) return null;
+    if (fmt === 'jpg') return new File([jpg], `${base}.jpg`, { type: 'image/jpeg' });
+    const pdf = jpegToPdf(new Uint8Array(await jpg.arrayBuffer()), canvas.width, canvas.height);
+    return new File([pdf], `${base}.pdf`, { type: 'application/pdf' });
+  } catch (e) {
+    return null;
+  }
+}
+
+/* 把一張 JPG 放進一頁 A4 直式 PDF（等比例縮放、置中靠上） */
+function jpegToPdf(jpg, w, h) {
+  const PW = 595.28;
+  const PH = 841.89;
+  const M = 24;
+  const s = Math.min((PW - M * 2) / w, (PH - M * 2) / h);
+  const dw = (w * s).toFixed(2);
+  const dh = (h * s).toFixed(2);
+  const dx = ((PW - w * s) / 2).toFixed(2);
+  const dy = (PH - M - h * s).toFixed(2);
+  const content = `q ${dw} 0 0 ${dh} ${dx} ${dy} cm /Im0 Do Q`;
+  const enc = new TextEncoder();
+  const parts = [];
+  const offsets = [];
+  let len = 0;
+  const push = (x) => {
+    const b = typeof x === 'string' ? enc.encode(x) : x;
+    parts.push(b);
+    len += b.length;
+  };
+  const obj = (n, body) => {
+    offsets[n] = len;
+    push(`${n} 0 obj\n${body}\nendobj\n`);
+  };
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, '<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${PH}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`);
+  offsets[4] = len;
+  push(`4 0 obj\n<< /Type /XObject /Subtype /Image /Width ${w} /Height ${h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${jpg.length} >>\nstream\n`);
+  push(jpg);
+  push('\nendstream\nendobj\n');
+  obj(5, `<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+  const xref = len;
+  push(`xref\n0 6\n0000000000 65535 f \n${offsets.slice(1).map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('')}`);
+  push(`trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts, { type: 'application/pdf' });
 }
 
 /* 產生圖片檔（擘餅聚會兩張，其他一張）；失敗回傳 null */
@@ -1699,9 +1779,9 @@ async function makeImageFiles() {
   try {
     const pages = buildPages();
     const base = `checkout-${$('date').value.replace(/-/g, '')}`;
-    if (pages.length >= 3 || (pages.length === 2 && IS_DESKTOP)) {
-      // 3 張以上合併成一張 A4 直式三欄；電腦版 2 張合併成兩欄
-      const canvas = drawSheet(pages, pages.length >= 3 ? 3 : 2);
+    if (pages.length >= 3) {
+      // 3 張以上合併成一張 A4 直式三欄（電腦版另走 makeDownloadFile）
+      const canvas = drawSheet(pages, 3);
       const file = await new Promise((resolve) => {
         canvas.toBlob((blob) => resolve(blob ? new File([blob], `${base}.png`, { type: 'image/png' }) : null), 'image/png');
       });
@@ -1736,6 +1816,12 @@ $('resetBtn').addEventListener('click', () => {
 });
 
 /* ---------- 啟動 ---------- */
+
+// 電腦版：「傳送圖片」換成「下載圖片 PNG／JPG／PDF」
+if (IS_DESKTOP) {
+  $('sendImage').hidden = true;
+  $('downloadRow').hidden = false;
+}
 
 // 只給學生專項使用時，隱藏「會所」與「其他單位」兩區
 if (ONLY_STUDENT) {
