@@ -681,3 +681,7 @@ button.primary.locked { background: #b8b4a8; border-color: #b8b4a8; }
 .download-row[hidden] { display: none; }
 .download-row span { font-size: 16px; color: var(--muted); padding: 0 4px; }
 .sheet-panel .download-row button { min-height: 50px; font-size: 17px; }
+
+/* v1.15.1：按鈕文字太長時在逗號後換行 */
+.seg span.two { flex-wrap: wrap; align-content: center; }
+.nw { white-space: nowrap; font-style: normal; }

@@ -979,7 +979,7 @@ function update() {
   if (!spaces().length) {
     prog.textContent = '請先選擇使用空間';
   } else if (!radio('last')) {
-    prog.textContent = '請選擇我們是不是最後離開者';
+    prog.textContent = '請選擇離開前會所還有沒有其他單位';
   } else {
     const ids = requiredChecks(p);
     const cids = cleanIds();

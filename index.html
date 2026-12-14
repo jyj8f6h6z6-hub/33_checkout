@@ -91,11 +91,10 @@
     </section>
 
     <section class="card">
-      <h2>離開狀況</h2>
-      <span class="label">我們是最後離開者嗎？<br /><small>（大會場、小會場、小房間都沒有人了）</small></span>
+      <h2>離開前，會所還有其他單位嗎？</h2>
       <div class="seg" role="radiogroup">
-        <label><input type="radio" name="last" value="yes" /><span>是，檢查所有設備</span></label>
-        <label><input type="radio" name="last" value="no" /><span>否，還有人在使用</span></label>
+        <label><input type="radio" name="last" value="no" /><span class="two"><i class="nw">有，</i><i class="nw">還有單位在使用</i></span></label>
+        <label><input type="radio" name="last" value="yes" /><span class="two"><i class="nw">沒有，</i><i class="nw">檢查所有設備</i></span></label>
       </div>
 
       <div id="othersBlock" class="sub" hidden>
@@ -112,8 +111,6 @@
           <p id="acHint" class="note warn" hidden>※請當面提醒對方：離開時關閉電盤空調冷卻水塔開關、風扇開關</p>
         </div>
       </div>
-
-      <p class="note">※最後離開請檢查所有設備；非最後離開，請檢查我們使用的場地，並註明還在使用的單位。</p>
     </section>
 
     <section id="checklist"></section>
@@ -173,7 +170,7 @@
 
   <div id="toast" class="toast" hidden></div>
 
-  <footer class="foot" title="點一下載入最新版">v1.15.0</footer>
+  <footer class="foot" title="點一下載入最新版">v1.15.1</footer>
 
   <script src="app.js"></script>
 </body>
