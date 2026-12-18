@@ -1,5 +1,5 @@
 // 離線快取：B1 收訊不好時也能開啟。改版時請更新 CACHE_VERSION。
-const CACHE_VERSION = 'v1.15.1';
+const CACHE_VERSION = 'v1.15.2';
 const CACHE = `checkout-${CACHE_VERSION}`;
 const CORE = [
   './',
@@ -17,6 +17,11 @@ const CORE = [
   './images/check/panel-small.jpg',
   './images/check/water-switch.jpg',
   './images/check/panel-fan.jpg',
+  './images/check/mic-w12.jpg',
+  './images/check/mic-w34.jpg',
+  './images/check/door-small.jpg',
+  './images/check/ac-unit.jpg',
+  './images/check/rack-power.jpg',
 ];
 
 self.addEventListener('install', (event) => {

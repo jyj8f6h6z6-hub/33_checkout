@@ -37,7 +37,7 @@ const SECTIONS = {
       '電燈：關閉',
       '水冷式落地箱型機：關閉',
       '麥克風W1、W2：放在電器室防潮箱內',
-      '鵝頸麥克風：放在電器室防潮箱內',
+      '鵝頸麥克風：放回機櫃上充電座',
       '大會場門：關好並上鎖',
       '大會場電動鐵捲門：拉下',
     ],
@@ -105,6 +105,7 @@ const HINTS = {
   'power-4': '男女廁、電器室、中廊、101、102、103、105、106',
   'doors-1': '104室前',
   'small-5': '由101.102室進出，檢查外側安全門',
+  'power-0': '先將混音機軟體關機，再關總開關',
 };
 const CLEAN_HINTS = { corridor: '左、右兩條連通道' };
 
@@ -117,12 +118,25 @@ const PHOTO = {
   panelSmall: { src: 'images/check/panel-small.jpg', cap: '小會場電盤：熱水器（浸池電熱器）、小會場電燈①②' },
   water: { src: 'images/check/water-switch.jpg', cap: '飲水機上方牆上的開關' },
   panelFan: { src: 'images/check/panel-fan.jpg', cap: '抽排風對照表與開關' },
+  micW12: { src: 'images/check/mic-w12.jpg', cap: '大會場麥克風 W1、W2' },
+  micW34: { src: 'images/check/mic-w34.jpg', cap: '小會場麥克風 W3、W4' },
+  doorSmall: { src: 'images/check/door-small.jpg', cap: '小會場安全門（104室前）' },
+  acUnit: { src: 'images/check/ac-unit.jpg', cap: '水冷式落地箱型機' },
+  rackPower: { src: 'images/check/rack-power.jpg', cap: '電器室機櫃電源（PW-12）與鵝頸麥克風充電座' },
 };
 const PHOTOS = {
   'entrance-0': ['frontTimer', 'frontSwitch'],
   'entrance-1': ['frontTimer', 'frontSwitch'],
   'entrance-2': ['frontTimer', 'frontSwitch'],
+  'big-1': ['acUnit'],
+  'big-2': ['micW12'],
+  'big-3': ['rackPower'],
   'doors-0': ['doorBig'],
+  'doors-1': ['doorSmall'],
+  'small-2': ['acUnit'],
+  'small-3': ['micW34'],
+  'r12-1': ['acUnit'],
+  'power-0': ['rackPower'],
   'small-0': ['panelSmall'],
   'small-1': ['panelSmall'],
   'small-5': ['doorR12'],
