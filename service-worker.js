@@ -1,5 +1,5 @@
 // 離線快取：B1 收訊不好時也能開啟。改版時請更新 CACHE_VERSION。
-const CACHE_VERSION = 'v1.15.2';
+const CACHE_VERSION = 'v1.15.3';
 const CACHE = `checkout-${CACHE_VERSION}`;
 const CORE = [
   './',
@@ -13,7 +13,6 @@ const CORE = [
   './images/check/front-timer.jpg',
   './images/check/front-switch.jpg',
   './images/check/door-big.jpg',
-  './images/check/door-r12.jpg',
   './images/check/panel-small.jpg',
   './images/check/water-switch.jpg',
   './images/check/panel-fan.jpg',
@@ -22,6 +21,18 @@ const CORE = [
   './images/check/door-small.jpg',
   './images/check/ac-unit.jpg',
   './images/check/rack-power.jpg',
+  './images/check/ac-panel.jpg',
+  './images/check/shutter-big.jpg',
+  './images/check/lock-big.jpg',
+  './images/check/panel-big.jpg',
+  './images/check/door-back-out.jpg',
+  './images/check/door-back-in.jpg',
+  './images/check/door-small-green.jpg',
+  './images/check/door-small-mesh.jpg',
+  './images/check/tap-clean-f.jpg',
+  './images/check/tap-sink-f.jpg',
+  './images/check/tap-clean-m.jpg',
+  './images/check/tap-sink-m.jpg',
 ];
 
 self.addEventListener('install', (event) => {
