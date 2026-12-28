@@ -230,8 +230,8 @@ const checked = new Set();
 const cleanStatus = {}; // 整潔項目：{ 'big-0': 'done' | 'na' }
 let cleanAreas = []; // 本次負責整理的區域
 let lastPreset = []; // 上一次分組預選的區域（換分組時先取消）
-let showErrors = false; // 第一次按「複製文字」或「傳送到 LINE」後才顯示紅字
-let doneAt = null; // 檢查完成時間：第一次按「複製文字」或「傳送到 LINE」時記錄；之後改了內容就重新記錄
+let showErrors = false; // 第一次按「傳送到 LINE」後才顯示紅字
+let doneAt = null; // 檢查完成時間：第一次按「傳送到 LINE」時記錄；之後改了內容就重新記錄
 
 /* ---------- 日期、時間格式：2026/12/11(週五)、晚上 07:00 ---------- */
 
@@ -1180,25 +1180,6 @@ function syncOtherInputs() {
   $('purposeOther').hidden = radio('purpose') !== 'other';
 }
 
-async function copyText(text) {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.setAttribute('readonly', '');
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    let ok = false;
-    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
-    ta.remove();
-    return ok;
-  }
-}
-
 let lastPurpose = '';
 
 document.addEventListener('change', (e) => {
@@ -1357,7 +1338,7 @@ document.querySelectorAll('#downloadRow [data-format]').forEach((btn) => btn.add
   const file = await makeDownloadFile(fmt);
   closeSheet();
   if (!file) {
-    toast('無法產生檔案，請改用複製文字');
+    toast('無法產生檔案，請改用傳送文字');
     return;
   }
   downloadFiles([file]);
@@ -1825,14 +1806,6 @@ async function makeImageFiles() {
     return null;
   }
 }
-
-$('copyBtn').addEventListener('click', async () => {
-  if (showMissing()) return;
-  if (blockedByTime()) return;
-  stampDone();
-  const ok = await copyText(buildText());
-  toast(ok ? '已複製，可以貼到 LINE' : '無法自動複製，請長按下方傳送內容複製');
-});
 
 let resetArmed = false;
 $('resetBtn').addEventListener('click', () => {
